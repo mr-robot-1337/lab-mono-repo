@@ -49,6 +49,7 @@ check_http "Demo Bookinfo App" "http://app.lab.localhost:8080/productpage"
 check_http "Grafana UI"        "http://grafana.lab.localhost:8080/api/health"
 check_http "Kiali UI"          "http://kiali.lab.localhost:8080/api/status"
 check_http "Headlamp UI"       "http://headlamp.lab.localhost:8080/"
+check_http "Argo CD UI"        "http://argocd.lab.localhost:8080/healthz"
 
 log "5. Verifying Grafana datasources (Prometheus, Loki, Tempo) & Istio dashboard"
 curl -fsS -u admin:lab-admin http://grafana.lab.localhost:8080/api/datasources \

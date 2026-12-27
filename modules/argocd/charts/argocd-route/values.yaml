@@ -1,0 +1,4 @@
+istioNamespace: istio-system
+gatewayName: istio-ingress
+argocdHost: argocd.lab.localhost
+argocdService: argocd-server

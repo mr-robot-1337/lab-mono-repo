@@ -13,6 +13,7 @@ flowchart LR
     U2 --> U3["30-observability<br/>(Prometheus, Grafana, Loki, Alloy, Tempo)"]
     U3 --> U4["40-kiali<br/>(Kiali Topology UI)"]
     U2 --> U45["45-headlamp<br/>(Headlamp Kubernetes UI)"]
+    U3 --> U46["46-argocd<br/>(Argo CD GitOps)"]
     U2 --> U5["50-demo-app<br/>(Ambient NS, Waypoint, Bookinfo)"]
     U3 -. "Metrics / Logs / Traces" .- U5
 ```
@@ -25,6 +26,7 @@ flowchart LR
 | **Observability** | `30-observability` | `modules/observability` | `kube-prometheus-stack` (Prometheus + Alertmanager + Grafana + Istio dashboards), `Loki` (SingleBinary), `Grafana Alloy` (log shipper), `Tempo` (OTLP traces + service-graph/span-metrics) |
 | **Mesh UI** | `40-kiali` | `modules/kiali` | Kiali wired to Prometheus, Tempo, and Grafana + `HTTPRoute` |
 | **Cluster UI** | `45-headlamp` | `modules/headlamp` | Headlamp in-cluster Kubernetes UI + `headlamp-admin` RBAC + `HTTPRoute` |
+| **GitOps** | `46-argocd` | `modules/argocd` | Argo CD (`server.insecure` behind Istio Gateway) + Prometheus `ServiceMonitor`s + `HTTPRoute` |
 | **Demo Workload** | `50-demo-app` | `modules/demo-app` | Ambient-enrolled `demo-app` namespace (`HBONE` L4 mTLS), L7 `istio-waypoint` proxy, Istio Bookinfo, background load generator |
 
 ### Repository Layout
@@ -44,12 +46,13 @@ lab-mono-repo/
 │   ├── observability/              # + charts/observability-extras/
 │   ├── kiali/                      # + charts/kiali-route/
 │   ├── headlamp/                   # + charts/headlamp-route/
+│   ├── argocd/                     # + charts/argocd-route/
 │   └── demo-app/                   # + charts/demo-mesh-app/
 ├── catalog/units/                  # Reusable Terragrunt catalog units
 └── live/
     ├── root.hcl                    # Centralized local backend & repo root helper
     └── local/
-        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring all 7 units
+        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring all 8 units
 ```
 
 ---
@@ -86,7 +89,12 @@ Live CNCF Headlamp dashboard showing all 3 k3s nodes (`100% Ready`), 36/36 pods,
 
 ![Headlamp Kubernetes Cluster Overview](docs/screenshots/07-headlamp-ui.png)
 
-### 7. Demo Microservices App — Istio Bookinfo (`http://app.lab.localhost:8080/productpage`)
+### 7. Argo CD — GitOps Controller & UI (`http://argocd.lab.localhost:8080`)
+Argo CD (`v3.6.7`) running in `server.insecure` mode behind the shared Istio Gateway API ingress with Prometheus `ServiceMonitor`s enabled (fetch the initial `admin` password with `make argocd-password`):
+
+![Argo CD GitOps Dashboard](docs/screenshots/08-argocd-ui.png)
+
+### 8. Demo Microservices App — Istio Bookinfo (`http://app.lab.localhost:8080/productpage`)
 Bookinfo served through the shared Kubernetes Gateway API `istio-ingress` Gateway and routed via Ambient L4 `ztunnel` + L7 `waypoint`:
 
 ![Bookinfo Demo App](docs/screenshots/05-bookinfo-demo-app.png)
@@ -292,21 +300,22 @@ curl -fsSL "https://github.com/istio/istio/releases/download/${ISTIO_VER}/istioc
 # 1. Run all unit tests (terraform test w/ mock providers, helm lint/template, terragrunt stack generate & validate)
 make test
 
-# 2. Deploy the complete 7-unit Terragrunt stack
+# 2. Deploy the complete 8-unit Terragrunt stack
 make up
 
 # 3. Verify nodes, Istio Ambient HBONE mTLS, Waypoint, HTTP routes, and live Prometheus/Loki/Tempo data
 make verify
 
-# 4. Inspect cluster resources, local URLs, and generate a Headlamp login token
+# 4. Inspect cluster resources, local URLs, Headlamp token, and Argo CD password
 make status
 make urls
 make headlamp-token
+make argocd-password
 
 # 5. Fast local teardown (~3s: deletes k3d cluster + local state)
 make down
 
-#    Or run full reverse-DAG Terragrunt destroy across all 7 units:
+#    Or run full reverse-DAG Terragrunt destroy across all 8 units:
 make down-graceful
 ```
 
@@ -319,6 +328,7 @@ make down-graceful
 | **Grafana** (Metrics, Logs, Traces, Istio Dashboards) | `http://grafana.lab.localhost:8080` | `admin` / `lab-admin` |
 | **Kiali** (Ambient Service Mesh Graph) | `http://kiali.lab.localhost:8080` | Anonymous (lab mode) |
 | **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | Token via `make headlamp-token` |
+| **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `admin` / `make argocd-password` |
 | **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | None |
 
 ### Remote Access via SSH / VS Code Remote - SSH

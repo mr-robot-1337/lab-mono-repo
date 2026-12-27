@@ -85,6 +85,19 @@ unit "headlamp" {
   }
 }
 
+unit "argocd" {
+  source = "../../catalog/units/argocd"
+  path   = "46-argocd"
+
+  values = {
+    cluster_path       = "../00-cluster"
+    istio_path         = "../20-istio-ambient"
+    observability_path = "../30-observability"
+    namespace          = "argocd"
+    enable_metrics     = true
+  }
+}
+
 unit "demo_app" {
   source = "../../catalog/units/demo-app"
   path   = "50-demo-app"

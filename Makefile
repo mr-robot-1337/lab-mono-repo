@@ -9,7 +9,7 @@ endif
 STACK_DIR := live/local
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 
-.PHONY: help bootstrap stack-generate test fmt up plan down down-graceful clean status verify urls headlamp-token
+.PHONY: help bootstrap stack-generate test fmt up plan down down-graceful clean status verify urls headlamp-token argocd-password
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -62,7 +62,11 @@ urls: ## Print local lab access URLs
 	@echo "Grafana:  http://grafana.lab.localhost:8080  (admin / lab-admin)"
 	@echo "Kiali:    http://kiali.lab.localhost:8080"
 	@echo "Headlamp: http://headlamp.lab.localhost:8080 (run 'make headlamp-token' for login token)"
+	@echo "Argo CD:  http://argocd.lab.localhost:8080   (admin / run 'make argocd-password')"
 	@echo "Demo App: http://app.lab.localhost:8080/productpage"
 
 headlamp-token: ## Generate a 24h bearer token for Headlamp UI login
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl create token headlamp-admin -n headlamp --duration=24h
+
+argocd-password: ## Print the initial Argo CD admin password
+	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo ""

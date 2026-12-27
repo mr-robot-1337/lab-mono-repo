@@ -15,6 +15,7 @@ for chart in \
   "${ROOT_DIR}/modules/observability/charts/observability-extras" \
   "${ROOT_DIR}/modules/kiali/charts/kiali-route" \
   "${ROOT_DIR}/modules/headlamp/charts/headlamp-route" \
+  "${ROOT_DIR}/modules/argocd/charts/argocd-route" \
   "${ROOT_DIR}/modules/demo-app/charts/demo-mesh-app"; do
   echo "  -> helm lint $(basename "$chart")"
   helm lint "$chart"
@@ -29,6 +30,7 @@ for mod in \
   observability \
   kiali \
   headlamp \
+  argocd \
   demo-app; do
   echo "  -> testing modules/${mod}"
   (
@@ -39,13 +41,13 @@ for mod in \
   )
 done
 
-log "4. Generating Terragrunt stack and verifying all 7 stack units"
+log "4. Generating Terragrunt stack and verifying all 8 stack units"
 (
   cd "${ROOT_DIR}/live/local"
   terragrunt stack generate
 )
 
-for unit in 00-cluster 10-gateway-api 20-istio-ambient 30-observability 40-kiali 45-headlamp 50-demo-app; do
+for unit in 00-cluster 10-gateway-api 20-istio-ambient 30-observability 40-kiali 45-headlamp 46-argocd 50-demo-app; do
   unit_dir="${ROOT_DIR}/live/local/.terragrunt-stack/${unit}"
   if [[ ! -f "${unit_dir}/terragrunt.hcl" ]]; then
     echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2
