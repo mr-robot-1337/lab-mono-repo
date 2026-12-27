@@ -1,0 +1,6 @@
+istioNamespace: istio-system
+gatewayName: istio-ingress
+headlampHost: headlamp.lab.localhost
+headlampService: headlamp
+createAdminServiceAccount: true
+adminServiceAccountName: headlamp-admin

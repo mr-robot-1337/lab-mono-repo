@@ -1,0 +1,6 @@
+apiVersion: v2
+name: demo-mesh-app
+description: Istio Ambient demo Bookinfo microservices with L7 Waypoint proxy, HTTPRoute, and load generator
+type: application
+version: 0.1.0
+appVersion: "1.20.3"

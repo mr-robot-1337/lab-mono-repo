@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+log() { printf "\n==> %s\n" "$*"; }
+
+log "1. Checking Terraform formatting across modules/"
+terraform fmt -check -recursive "${ROOT_DIR}/modules"
+
+log "2. Linting and rendering local Helm charts"
+for chart in \
+  "${ROOT_DIR}/modules/istio-ambient/charts/istio-ingress-gateway" \
+  "${ROOT_DIR}/modules/observability/charts/observability-extras" \
+  "${ROOT_DIR}/modules/kiali/charts/kiali-route" \
+  "${ROOT_DIR}/modules/headlamp/charts/headlamp-route" \
+  "${ROOT_DIR}/modules/demo-app/charts/demo-mesh-app"; do
+  echo "  -> helm lint $(basename "$chart")"
+  helm lint "$chart"
+  helm template test-release "$chart" >/dev/null
+done
+
+log "3. Running native Terraform unit tests (terraform test) on every module"
+for mod in \
+  k3d-cluster \
+  gateway-api-crds \
+  istio-ambient \
+  observability \
+  kiali \
+  headlamp \
+  demo-app; do
+  echo "  -> testing modules/${mod}"
+  (
+    cd "${ROOT_DIR}/modules/${mod}"
+    terraform init -backend=false -input=false >/dev/null
+    terraform validate
+    terraform test
+  )
+done
+
+log "4. Generating Terragrunt stack and verifying all 7 stack units"
+(
+  cd "${ROOT_DIR}/live/local"
+  terragrunt stack generate
+)
+
+for unit in 00-cluster 10-gateway-api 20-istio-ambient 30-observability 40-kiali 45-headlamp 50-demo-app; do
+  unit_dir="${ROOT_DIR}/live/local/.terragrunt-stack/${unit}"
+  if [[ ! -f "${unit_dir}/terragrunt.hcl" ]]; then
+    echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2
+    exit 1
+  fi
+  echo "  -> verified generated unit ${unit}"
+done
+
+log "5. Validating Terragrunt HCL formatting and running stack-wide validate"
+(
+  cd "${ROOT_DIR}/live/local"
+  terragrunt hcl fmt --check
+  terragrunt stack run validate --non-interactive
+)
+
+log "All unit tests and static validations PASSED!"

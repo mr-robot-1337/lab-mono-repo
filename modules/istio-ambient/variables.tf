@@ -1,0 +1,57 @@
+variable "istio_version" {
+  description = "Istio Helm chart version (e.g. 1.32.2)."
+  type        = string
+  default     = "1.32.2"
+}
+
+variable "namespace" {
+  description = "Namespace for the Istio control plane and Ambient data plane."
+  type        = string
+  default     = "istio-system"
+}
+
+variable "platform" {
+  description = "Istio platform preset (k3d, k3s, kind, etc.)."
+  type        = string
+  default     = "k3d"
+
+  validation {
+    condition     = contains(["k3d", "k3s", "kind", "minikube", "openshift", ""], var.platform)
+    error_message = "platform must be a valid Istio global.platform preset."
+  }
+}
+
+variable "domain" {
+  description = "Base domain served by the shared Istio Ingress Gateway."
+  type        = string
+  default     = "lab.localhost"
+}
+
+variable "gateway_name" {
+  description = "Name of the Kubernetes Gateway API Ingress Gateway."
+  type        = string
+  default     = "istio-ingress"
+}
+
+variable "tempo_otlp_service" {
+  description = "In-cluster DNS name of the Tempo OTLP gRPC receiver."
+  type        = string
+  default     = "tempo.observability.svc.cluster.local"
+}
+
+variable "tempo_otlp_port" {
+  description = "Port of the Tempo OTLP gRPC receiver."
+  type        = number
+  default     = 4317
+}
+
+variable "tracing_sampling_percentage" {
+  description = "Percentage of requests sampled for distributed tracing (0-100)."
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.tracing_sampling_percentage >= 0 && var.tracing_sampling_percentage <= 100
+    error_message = "tracing_sampling_percentage must be between 0 and 100."
+  }
+}

@@ -1,0 +1,4 @@
+istioNamespace: istio-system
+gatewayName: istio-ingress
+grafanaHost: grafana.lab.localhost
+grafanaService: kube-prometheus-stack-grafana

@@ -1,0 +1,6 @@
+istioNamespace: istio-system
+gatewayName: istio-ingress
+waypointName: waypoint
+appHost: app.lab.localhost
+imageTag: "1.20.3"
+enableLoadgen: true

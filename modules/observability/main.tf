@@ -1,0 +1,327 @@
+locals {
+  prometheus_repo = "https://prometheus-community.github.io/helm-charts"
+  grafana_repo    = "https://grafana.github.io/helm-charts"
+
+  prometheus_url = "http://kube-prometheus-stack-prometheus.${var.namespace}.svc.cluster.local:9090"
+  loki_url       = "http://loki.${var.namespace}.svc.cluster.local:3100"
+  tempo_url      = "http://tempo.${var.namespace}.svc.cluster.local:3200"
+  grafana_host   = "grafana.${var.domain}"
+
+  alloy_config = <<-EOT
+    discovery.kubernetes "pods" {
+      role = "pod"
+    }
+
+    discovery.relabel "pods" {
+      targets = discovery.kubernetes.pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app"]
+        target_label  = "app"
+      }
+    }
+
+    loki.source.kubernetes "pods" {
+      targets    = discovery.relabel.pods.output
+      forward_to = [loki.write.local_loki.receiver]
+    }
+
+    loki.write "local_loki" {
+      endpoint {
+        url = "${local.loki_url}/loki/api/v1/push"
+      }
+    }
+  EOT
+}
+
+resource "kubernetes_namespace_v1" "observability" {
+  metadata {
+    name = var.namespace
+  }
+}
+
+resource "helm_release" "kube_prometheus_stack" {
+  name       = "kube-prometheus-stack"
+  repository = local.prometheus_repo
+  chart      = "kube-prometheus-stack"
+  version    = var.kube_prometheus_stack_version
+  namespace  = kubernetes_namespace_v1.observability.metadata[0].name
+  wait       = true
+  timeout    = 600
+
+  values = [
+    yamlencode({
+      prometheus = {
+        prometheusSpec = {
+          retention                               = "2d"
+          enableRemoteWriteReceiver               = true
+          serviceMonitorSelectorNilUsesHelmValues = false
+          podMonitorSelectorNilUsesHelmValues     = false
+          resources = {
+            requests = {
+              cpu    = "150m"
+              memory = "384Mi"
+            }
+          }
+        }
+      }
+      alertmanager = {
+        alertmanagerSpec = {
+          resources = {
+            requests = {
+              cpu    = "50m"
+              memory = "64Mi"
+            }
+          }
+        }
+      }
+      grafana = {
+        adminPassword = var.grafana_admin_password
+        "grafana.ini" = {
+          server = {
+            root_url = "http://${local.grafana_host}:${var.http_port}"
+          }
+          security = {
+            allow_embedding = true
+          }
+        }
+        sidecar = {
+          dashboards = {
+            enabled         = true
+            searchNamespace = "ALL"
+          }
+          datasources = {
+            enabled                  = true
+            defaultDatasourceEnabled = true
+          }
+        }
+        additionalDataSources = [
+          {
+            name      = "Loki"
+            type      = "loki"
+            uid       = "loki"
+            access    = "proxy"
+            url       = local.loki_url
+            isDefault = false
+            jsonData = {
+              derivedFields = [
+                {
+                  datasourceUid = "tempo"
+                  matcherRegex  = "\"trace_id\":\"(\\w+)\""
+                  name          = "TraceID"
+                  url           = "$${__value.raw}"
+                }
+              ]
+            }
+          },
+          {
+            name      = "Tempo"
+            type      = "tempo"
+            uid       = "tempo"
+            access    = "proxy"
+            url       = local.tempo_url
+            isDefault = false
+            jsonData = {
+              httpMethod = "GET"
+              tracesToLogsV2 = {
+                datasourceUid      = "loki"
+                spanStartTimeShift = "-5m"
+                spanEndTimeShift   = "5m"
+                filterByTraceID    = true
+                filterBySpanID     = false
+              }
+              serviceMap = {
+                datasourceUid = "prometheus"
+              }
+              nodeGraph = {
+                enabled = true
+              }
+              lokiSearch = {
+                datasourceUid = "loki"
+              }
+            }
+          }
+        ]
+      }
+    })
+  ]
+}
+
+resource "helm_release" "loki" {
+  name       = "loki"
+  repository = local.grafana_repo
+  chart      = "loki"
+  version    = var.loki_version
+  namespace  = kubernetes_namespace_v1.observability.metadata[0].name
+  wait       = true
+  timeout    = 600
+
+  values = [
+    yamlencode({
+      deploymentMode = "SingleBinary"
+      loki = {
+        auth_enabled = false
+        commonConfig = {
+          replication_factor = 1
+        }
+        storage = {
+          type = "filesystem"
+        }
+        schemaConfig = {
+          configs = [
+            {
+              from         = "2024-04-01"
+              store        = "tsdb"
+              object_store = "filesystem"
+              schema       = "v13"
+              index = {
+                prefix = "loki_index_"
+                period = "24h"
+              }
+            }
+          ]
+        }
+      }
+      singleBinary = {
+        replicas = 1
+        resources = {
+          requests = {
+            cpu    = "100m"
+            memory = "256Mi"
+          }
+        }
+      }
+      backend        = { replicas = 0 }
+      read           = { replicas = 0 }
+      write          = { replicas = 0 }
+      ingester       = { replicas = 0 }
+      querier        = { replicas = 0 }
+      queryFrontend  = { replicas = 0 }
+      queryScheduler = { replicas = 0 }
+      distributor    = { replicas = 0 }
+      compactor      = { replicas = 0 }
+      indexGateway   = { replicas = 0 }
+      bloomCompactor = { replicas = 0 }
+      bloomGateway   = { replicas = 0 }
+      gateway        = { enabled = false }
+      chunksCache    = { enabled = false }
+      resultsCache   = { enabled = false }
+      lokiCanary     = { enabled = false }
+      test           = { enabled = false }
+    })
+  ]
+}
+
+resource "helm_release" "alloy" {
+  name       = "alloy"
+  repository = local.grafana_repo
+  chart      = "alloy"
+  version    = var.alloy_version
+  namespace  = kubernetes_namespace_v1.observability.metadata[0].name
+  wait       = true
+  timeout    = 300
+
+  values = [
+    yamlencode({
+      controller = {
+        type = "daemonset"
+      }
+      rbac = {
+        create = true
+      }
+      alloy = {
+        configMap = {
+          create  = true
+          content = local.alloy_config
+        }
+        resources = {
+          requests = {
+            cpu    = "50m"
+            memory = "96Mi"
+          }
+        }
+      }
+    })
+  ]
+
+  depends_on = [helm_release.loki]
+}
+
+resource "helm_release" "tempo" {
+  name       = "tempo"
+  repository = local.grafana_repo
+  chart      = "tempo"
+  version    = var.tempo_version
+  namespace  = kubernetes_namespace_v1.observability.metadata[0].name
+  wait       = true
+  timeout    = 300
+
+  values = [
+    yamlencode({
+      tempo = {
+        receivers = {
+          otlp = {
+            protocols = {
+              grpc = {
+                endpoint = "0.0.0.0:4317"
+              }
+              http = {
+                endpoint = "0.0.0.0:4318"
+              }
+            }
+          }
+        }
+        metricsGenerator = {
+          enabled        = true
+          remoteWriteUrl = "${local.prometheus_url}/api/v1/write"
+        }
+        overrides = {
+          defaults = {
+            metrics_generator = {
+              processors = ["service-graphs", "span-metrics"]
+            }
+          }
+        }
+        resources = {
+          requests = {
+            cpu    = "100m"
+            memory = "192Mi"
+          }
+        }
+      }
+    })
+  ]
+
+  depends_on = [helm_release.kube_prometheus_stack]
+}
+
+resource "helm_release" "observability_extras" {
+  name      = "observability-extras"
+  chart     = "${path.module}/charts/observability-extras"
+  namespace = kubernetes_namespace_v1.observability.metadata[0].name
+  wait      = true
+  timeout   = 300
+
+  values = [
+    yamlencode({
+      istioNamespace = var.istio_namespace
+      gatewayName    = var.gateway_name
+      grafanaHost    = local.grafana_host
+      grafanaService = "kube-prometheus-stack-grafana"
+    })
+  ]
+
+  depends_on = [helm_release.kube_prometheus_stack]
+}

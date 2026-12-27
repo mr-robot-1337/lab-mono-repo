@@ -1,0 +1,342 @@
+# K3s + Istio Ambient + Grafana LGTM Lab (Terraform & Terragrunt Stack Monorepo)
+
+A zero-cloud-cost, production-structured local Kubernetes service-mesh and observability lab built on **k3s (via k3d)**, **Istio Ambient Mesh** (sidecarless `ztunnel` L4 mTLS + L7 Waypoint proxies), and the full **Grafana LGTM + Kiali** stack—orchestrated end-to-end as a **Terraform + Terragrunt Stack monorepo** with native module unit tests.
+
+---
+
+## Architecture & Monorepo Stack
+
+```mermaid
+flowchart LR
+    U0["00-cluster<br/>(k3d / k3s: 1 server + 2 agents)"] --> U1["10-gateway-api<br/>(Gateway API v1.7.1 CRDs)"]
+    U1 --> U2["20-istio-ambient<br/>(base, cni, istiod, ztunnel, Gateway)"]
+    U2 --> U3["30-observability<br/>(Prometheus, Grafana, Loki, Alloy, Tempo)"]
+    U3 --> U4["40-kiali<br/>(Kiali Topology UI)"]
+    U2 --> U45["45-headlamp<br/>(Headlamp Kubernetes UI)"]
+    U2 --> U5["50-demo-app<br/>(Ambient NS, Waypoint, Bookinfo)"]
+    U3 -. "Metrics / Logs / Traces" .- U5
+```
+
+| Layer | Terragrunt Unit | Terraform Module | Key Components |
+| :--- | :--- | :--- | :--- |
+| **Cluster** | `00-cluster` | `modules/k3d-cluster` | 3-node k3s via `k3d` (Traefik disabled, Rootless Docker `KubeletInUserNamespace`, ports `8080`/`8443`) |
+| **Gateway API** | `10-gateway-api` | `modules/gateway-api-crds` | Kubernetes Gateway API `v1.7.1` standard CRDs (`Gateway`, `HTTPRoute`) |
+| **Service Mesh** | `20-istio-ambient` | `modules/istio-ambient` | Istio `1.32.2` (`base`, `cni`, `istiod`, `ztunnel` via OCI charts, `profile=ambient`, `global.platform=k3d`), shared `istio-ingress` Gateway, OTLP `Telemetry` |
+| **Observability** | `30-observability` | `modules/observability` | `kube-prometheus-stack` (Prometheus + Alertmanager + Grafana + Istio dashboards), `Loki` (SingleBinary), `Grafana Alloy` (log shipper), `Tempo` (OTLP traces + service-graph/span-metrics) |
+| **Mesh UI** | `40-kiali` | `modules/kiali` | Kiali wired to Prometheus, Tempo, and Grafana + `HTTPRoute` |
+| **Cluster UI** | `45-headlamp` | `modules/headlamp` | Headlamp in-cluster Kubernetes UI + `headlamp-admin` RBAC + `HTTPRoute` |
+| **Demo Workload** | `50-demo-app` | `modules/demo-app` | Ambient-enrolled `demo-app` namespace (`HBONE` L4 mTLS), L7 `istio-waypoint` proxy, Istio Bookinfo, background load generator |
+
+### Repository Layout
+
+```text
+lab-mono-repo/
+├── Makefile                        # bootstrap, test, plan, up, verify, status, urls, down, clean
+├── docs/screenshots/               # Live screenshots of every component running
+├── scripts/
+│   ├── install-tools.sh            # Installs k3d, kubectl, helm, terraform, terragrunt, istioctl
+│   ├── run-unit-tests.sh           # Runs terraform test, helm lint/template, terragrunt stack validate
+│   └── verify-lab.sh               # Live end-to-end cluster, HBONE, HTTP, and LGTM checks
+├── modules/                        # Reusable Terraform modules + native tests/*.tftest.hcl
+│   ├── k3d-cluster/
+│   ├── gateway-api-crds/
+│   ├── istio-ambient/              # + charts/istio-ingress-gateway/
+│   ├── observability/              # + charts/observability-extras/
+│   ├── kiali/                      # + charts/kiali-route/
+│   ├── headlamp/                   # + charts/headlamp-route/
+│   └── demo-app/                   # + charts/demo-mesh-app/
+├── catalog/units/                  # Reusable Terragrunt catalog units
+└── live/
+    ├── root.hcl                    # Centralized local backend & repo root helper
+    └── local/
+        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring all 7 units
+```
+
+---
+
+## System Running (Screenshots)
+
+### 1. k3s Cluster, Istio Ambient (`HBONE`), Gateway API & Observability Pods
+All 3 k3s nodes (`Ready`), `istio-cni-node` + `ztunnel` DaemonSets, sidecarless Bookinfo pods enrolled with `PROTOCOL: HBONE`, L7 `waypoint` Gateway (`Programmed: True`), and full LGTM pods running with zero restarts:
+
+![k3s Cluster, Istio Ambient HBONE Workloads, and Observability Pods](docs/screenshots/06-cluster-mesh-cli.png)
+
+### 2. Grafana — Istio Ambient Mesh & Ztunnel Overview Dashboard (`http://grafana.lab.localhost:8080`)
+Pre-provisioned Prometheus dashboard tracking L7 HTTP request rates (Gateway & Waypoint), L4 `ztunnel` `mutual_tls` connections/sec, P95 request latency, and `istiod` xDS pushes:
+
+![Grafana Istio Ambient Mesh and Ztunnel Overview Dashboard](docs/screenshots/01-grafana-ambient-dashboard.png)
+
+### 3. Grafana Explore — Loki Log Aggregation (`Grafana Alloy -> Loki`)
+Live JSON Istio access logs and Kubernetes pod logs streamed by Grafana Alloy into Loki:
+
+![Grafana Explore Loki Logs](docs/screenshots/02-grafana-loki-logs.png)
+
+### 4. Grafana Explore — Tempo Distributed Tracing (`Istio OTLP -> Tempo`)
+End-to-end OpenTelemetry traces emitted by the Istio Ingress Gateway and Ambient Waypoint into Tempo:
+
+![Grafana Explore Tempo Distributed Traces](docs/screenshots/03-grafana-tempo-traces.png)
+
+### 5. Kiali — Service Mesh Traffic Graph (`http://kiali.lab.localhost:8080`)
+Live `demo-app` traffic topology showing HTTP & TCP flows across `productpage`, `details`, `reviews` (`v1`/`v2`), `ratings`, and `traffic-generator`:
+
+![Kiali Service Mesh Traffic Graph](docs/screenshots/04-kiali-mesh-graph.png)
+
+### 6. Headlamp — Kubernetes Cluster UI (`http://headlamp.lab.localhost:8080`)
+Live CNCF Headlamp dashboard showing all 3 k3s nodes (`100% Ready`), 36/36 pods, resource utilization, Gateway API resources, and cluster events (generate a bearer token with `make headlamp-token`):
+
+![Headlamp Kubernetes Cluster Overview](docs/screenshots/07-headlamp-ui.png)
+
+### 7. Demo Microservices App — Istio Bookinfo (`http://app.lab.localhost:8080/productpage`)
+Bookinfo served through the shared Kubernetes Gateway API `istio-ingress` Gateway and routed via Ambient L4 `ztunnel` + L7 `waypoint`:
+
+![Bookinfo Demo App](docs/screenshots/05-bookinfo-demo-app.png)
+
+---
+
+## Linux Setup Guide (All Common Distros)
+
+### Hardware Recommendations
+- **CPU**: 4+ cores (8+ recommended for fast startup)
+- **RAM**: 8 GiB free minimum (16 GiB+ recommended for full LGTM + Kiali + Bookinfo)
+- **Disk**: 15 GiB+ free for container images
+
+### Step 1: Install Base System Packages & Docker
+
+Choose your Linux distribution below to install any missing system prerequisites (`curl`, `git`, `make`, `tar`, `python3`, `uidmap`, `slirp4netns`, `fuse-overlayfs`, `dbus-user-session`) and Docker Engine.
+
+<details open>
+<summary><strong>Ubuntu / Debian (apt)</strong></summary>
+
+```bash
+# 1. Base utilities & rootless container prerequisites
+sudo apt-get update
+sudo apt-get install -y \
+  ca-certificates curl git gnupg make tar unzip python3 \
+  uidmap slirp4netns fuse-overlayfs dbus-user-session
+
+# 2. Install Docker Engine from the official Docker repository
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/$(. /etc/os-release && echo "$ID")/gpg \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/$(. /etc/os-release && echo "$ID") \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras
+```
+
+</details>
+
+<details>
+<summary><strong>Fedora / RHEL / Rocky Linux / AlmaLinux (dnf)</strong></summary>
+
+```bash
+# 1. Base utilities & rootless container prerequisites
+sudo dnf install -y \
+  ca-certificates curl git make tar unzip python3 \
+  shadow-utils slirp4netns fuse-overlayfs dbus-daemon
+
+# 2. Add official Docker repo & install Docker Engine
+# (Use "rhel" or "centos" instead of "fedora" on RHEL/Rocky/AlmaLinux)
+sudo dnf install -y dnf-plugins-core
+sudo dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo 2>/dev/null \
+  || sudo dnf config-manager addrepo --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
+
+sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras
+```
+
+</details>
+
+<details>
+<summary><strong>Arch Linux / Manjaro (pacman)</strong></summary>
+
+```bash
+# 1. Base utilities, rootless prerequisites & Docker Engine
+sudo pacman -Syu --noconfirm \
+  ca-certificates curl git make tar unzip python \
+  shadow slirp4netns fuse-overlayfs docker docker-buildx
+
+# 2. Optional: install rootless helper from AUR (or use Docker's upstream rootless script)
+# curl -fsSL https://get.docker.com/rootless | sh
+```
+
+</details>
+
+<details>
+<summary><strong>openSUSE Leap / Tumbleweed (zypper)</strong></summary>
+
+```bash
+# 1. Base utilities, rootless prerequisites & Docker Engine
+sudo zypper refresh
+sudo zypper install -y \
+  ca-certificates curl git make tar unzip python3 \
+  shadow slirp4netns fuse-overlayfs docker docker-rootless-extras
+```
+
+</details>
+
+---
+
+### Step 2: Configure Docker (Rootless Recommended)
+
+#### Option A: Rootless Docker (Recommended — No Root Daemon Required)
+
+1. **Ensure subordinate UID/GID ranges exist** for your user:
+   ```bash
+   grep "^$(whoami):" /etc/subuid /etc/subgid || \
+     sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$(whoami)"
+   ```
+
+2. **Delegate cgroups v2 controllers (`cpu`, `cpuset`, `io`, `memory`, `pids`)** so k3s/kubelet can run cleanly inside rootless containers:
+   ```bash
+   sudo mkdir -p /etc/systemd/system/user@.service.d
+   printf '[Service]\nDelegate=cpu cpuset io memory pids\n' \
+     | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
+   sudo systemctl daemon-reload
+   systemctl --user daemon-reexec
+   ```
+
+3. **Install and start Rootless Docker**:
+   ```bash
+   dockerd-rootless-setuptool.sh check
+   dockerd-rootless-setuptool.sh install
+   docker context use rootless
+   systemctl --user enable --now docker.service
+   sudo loginctl enable-linger "$(whoami)"
+   ```
+
+4. **Verify cgroups v2 delegation and rootless Docker**:
+   ```bash
+   cat /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/app.slice/docker.service/cgroup.controllers
+   # Expected: cpuset cpu io memory pids
+
+   export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+   docker info --format 'Version={{.ServerVersion}} Cgroup={{.CgroupVersion}} Security={{.SecurityOptions}}'
+   ```
+
+#### Option B: Standard Rootful Docker (Alternative)
+
+```bash
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$(whoami)"
+newgrp docker
+docker info --format 'Version={{.ServerVersion}}'
+```
+
+---
+
+### Step 3: Install Lab CLI Tools (`k3d`, `kubectl`, `helm`, `terraform`, `terragrunt`, `istioctl`)
+
+#### Recommended: One-Command Installer (Works on Any Linux Distro, No `sudo` Required)
+
+`scripts/install-tools.sh` installs all 6 CLIs directly into `~/.local/bin` (supports pinning any version via environment variables like `TERRAFORM_VERSION`, `TERRAGRUNT_VERSION`, `ISTIO_VERSION`):
+
+```bash
+cd /home/andy/lab-mono-repo
+make bootstrap
+```
+
+Add `~/.local/bin` and `DOCKER_HOST` to your shell profile (`~/.bashrc` or `~/.zshrc`):
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+echo 'export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+<details>
+<summary><strong>Manual Per-Tool CLI Commands (If You Prefer Installing Individually)</strong></summary>
+
+```bash
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+
+# k3d
+curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | K3D_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash
+
+# kubectl
+KUBECTL_VER="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
+curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VER}/bin/linux/amd64/kubectl" -o "$HOME/.local/bin/kubectl"
+chmod +x "$HOME/.local/bin/kubectl"
+
+# helm
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | HELM_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash
+
+# terraform (official HashiCorp release zip)
+TF_VER="$(curl -fsSL https://checkpoint-api.hashicorp.com/v1/check/terraform | sed -n 's/.*"current_version":"\([^"]*\)".*/\1/p')"
+curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VER}/terraform_${TF_VER}_linux_amd64.zip" -o /tmp/tf.zip
+unzip -o /tmp/tf.zip -d "$HOME/.local/bin" && rm -f /tmp/tf.zip
+
+# terragrunt
+TG_VER="$(curl -fsSL https://api.github.com/repos/gruntwork-io/terragrunt/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
+curl -fsSL "https://github.com/gruntwork-io/terragrunt/releases/download/${TG_VER}/terragrunt_linux_amd64" -o "$HOME/.local/bin/terragrunt"
+chmod +x "$HOME/.local/bin/terragrunt"
+
+# istioctl
+ISTIO_VER="$(curl -fsSL https://api.github.com/repos/istio/istio/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
+curl -fsSL "https://github.com/istio/istio/releases/download/${ISTIO_VER}/istioctl-${ISTIO_VER}-linux-amd64.tar.gz" | tar -xz -C "$HOME/.local/bin"
+```
+
+</details>
+
+---
+
+## Quickstart & Day-to-Day Commands
+
+```bash
+# 1. Run all unit tests (terraform test w/ mock providers, helm lint/template, terragrunt stack generate & validate)
+make test
+
+# 2. Deploy the complete 7-unit Terragrunt stack
+make up
+
+# 3. Verify nodes, Istio Ambient HBONE mTLS, Waypoint, HTTP routes, and live Prometheus/Loki/Tempo data
+make verify
+
+# 4. Inspect cluster resources, local URLs, and generate a Headlamp login token
+make status
+make urls
+make headlamp-token
+
+# 5. Cleanly destroy the full stack
+make down
+```
+
+### Local Access URLs
+
+`*.localhost` resolves to `127.0.0.1` automatically on modern Linux/browsers (RFC 6761)—no `/etc/hosts` changes needed:
+
+| Service | URL | Credentials |
+| :--- | :--- | :--- |
+| **Grafana** (Metrics, Logs, Traces, Istio Dashboards) | `http://grafana.lab.localhost:8080` | `admin` / `lab-admin` |
+| **Kiali** (Ambient Service Mesh Graph) | `http://kiali.lab.localhost:8080` | Anonymous (lab mode) |
+| **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | Token via `make headlamp-token` |
+| **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | None |
+
+### Remote Access via SSH / VS Code Remote - SSH
+
+If the lab runs on a remote Linux host, forward port `8080` (shared by all `*.lab.localhost` routes):
+
+- **VS Code Remote - SSH**: Open the **Ports** panel → **Forward a Port** → `8080`, then open the `http://*.lab.localhost:8080` URLs directly in your local browser.
+- **Persistent `~/.ssh/config`** (auto-forwards for both VS Code and terminal SSH):
+  ```sshconfig
+  Host lab-server
+    HostName <remote-host-or-ip>
+    User <your-user>
+    LocalForward 8080 127.0.0.1:8080
+    LocalForward 6550 127.0.0.1:6550
+  ```
+
+---
+
+## Troubleshooting
+
+- **`failed to find cpu cgroup (v2)` on Rootless Docker**: Ensure `/etc/systemd/system/user@.service.d/delegate.conf` sets `Delegate=cpu cpuset io memory pids`, then run `sudo systemctl daemon-reload && systemctl --user daemon-reexec && systemctl --user restart docker.service`.
+- **`open /dev/kmsg: operation not permitted`**: Already handled automatically by `enable_rootless_mode = true` in `modules/k3d-cluster` (sets `--kubelet-arg=feature-gates=KubeletInUserNamespace=true` on all k3d nodes).
+- **`*.lab.localhost` fails to resolve on older `systemd-resolved` / minimal shells**: Test with `curl --resolve grafana.lab.localhost:8080:127.0.0.1 http://grafana.lab.localhost:8080/api/health` or add `127.0.0.1 grafana.lab.localhost kiali.lab.localhost app.lab.localhost` to `/etc/hosts`.
+- **Istio Helm chart pull issues**: `modules/istio-ambient` uses Istio's official OCI registry (`oci://ghcr.io/istio/release/charts`) to avoid legacy GCS bucket `index.yaml` issues.

@@ -1,0 +1,50 @@
+mock_provider "kubernetes" {}
+mock_provider "helm" {}
+
+run "provisions_full_lgtm_stack_and_datasources" {
+  command = plan
+
+  variables {
+    namespace              = "observability"
+    istio_namespace        = "istio-system"
+    gateway_name           = "istio-ingress"
+    domain                 = "lab.localhost"
+    http_port              = 8080
+    grafana_admin_password = "test-password"
+  }
+
+  assert {
+    condition     = kubernetes_namespace_v1.observability.metadata[0].name == "observability"
+    error_message = "Expected observability namespace."
+  }
+
+  assert {
+    condition     = helm_release.kube_prometheus_stack.chart == "kube-prometheus-stack"
+    error_message = "Expected kube-prometheus-stack Helm release."
+  }
+
+  assert {
+    condition     = strcontains(helm_release.kube_prometheus_stack.values[0], "enableRemoteWriteReceiver") && strcontains(helm_release.kube_prometheus_stack.values[0], "tracesToLogsV2")
+    error_message = "Prometheus remote write receiver and Tempo tracesToLogsV2 correlation must be configured."
+  }
+
+  assert {
+    condition     = strcontains(helm_release.loki.values[0], "SingleBinary")
+    error_message = "Loki must be configured in SingleBinary mode for local lab."
+  }
+
+  assert {
+    condition     = strcontains(helm_release.alloy.values[0], "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push")
+    error_message = "Grafana Alloy must forward logs to the in-cluster Loki push endpoint."
+  }
+
+  assert {
+    condition     = strcontains(helm_release.tempo.values[0], "service-graphs") && strcontains(helm_release.tempo.values[0], "span-metrics")
+    error_message = "Tempo metricsGenerator must enable service-graphs and span-metrics."
+  }
+
+  assert {
+    condition     = output.grafana_url == "http://grafana.lab.localhost:8080"
+    error_message = "Unexpected grafana_url output."
+  }
+}

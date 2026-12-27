@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: istio-ambient-overview-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  istio-ambient-overview.json: |
+    {
+      "uid": "istio-ambient-lab",
+      "title": "Istio Ambient Mesh & Ztunnel Overview",
+      "tags": ["istio", "ambient", "ztunnel", "lab"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "refresh": "15s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "L7 HTTP Request Rate (Gateway & Waypoint)",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (destination_workload, response_code) (rate(istio_requests_total[1m]))",
+              "legendFormat": "{{`{{destination_workload}} ({{response_code}})`}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "L4 Ztunnel TCP Connections Opened / sec (HBONE mTLS)",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (source_workload, destination_workload, connection_security_policy) (rate(istio_tcp_connections_opened_total[1m]))",
+              "legendFormat": "{{`{{source_workload}} -> {{destination_workload}} [{{connection_security_policy}}]`}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "L7 Request Duration P95 (ms)",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, destination_workload) (rate(istio_request_duration_milliseconds_bucket[5m])))",
+              "legendFormat": "{{`{{destination_workload}} p95`}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Istiod xDS Pushes / sec",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (type) (rate(pilot_xds_pushes[1m]))",
+              "legendFormat": "{{`{{type}}`}}"
+            }
+          ]
+        }
+      ]
+    }
