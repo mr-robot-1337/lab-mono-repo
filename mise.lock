@@ -66,6 +66,23 @@ checksum_source = "mise-versions"
 url = "https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64"
 url_api = "https://api.github.com/repos/k3d-io/k3d/releases/assets/436305793"
 
+[[tools.k9s]]
+version = "0.60.0"
+backend = "aqua:derailed/k9s"
+specifiers = ["latest"]
+
+[tools.k9s."platforms.linux-arm64"]
+checksum = "sha256:02f77292730706f30448a7ed30024558505b889a8d04d0a33fbb89ee9a1d3acc"
+checksum_source = "mise-versions"
+url = "https://github.com/derailed/k9s/releases/download/v0.60.0/k9s_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/derailed/k9s/releases/assets/841831074"
+
+[tools.k9s."platforms.linux-x64"]
+checksum = "sha256:5a85507b091a02d5891c90c2265d94f3ceb87b37bd9104f463fb919e7d71c53d"
+checksum_source = "mise-versions"
+url = "https://github.com/derailed/k9s/releases/download/v0.60.0/k9s_Linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/derailed/k9s/releases/assets/841831085"
+
 [[tools.kubectl]]
 version = "1.38.0"
 backend = "aqua:kubernetes/kubernetes/kubectl"
