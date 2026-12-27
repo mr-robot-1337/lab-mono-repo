@@ -77,7 +77,8 @@ resource "helm_release" "kube_prometheus_stack" {
       }
       prometheus = {
         prometheusSpec = {
-          retention                               = "2d"
+          retention                               = var.prometheus_retention
+          retentionSize                           = var.prometheus_retention_size
           enableRemoteWriteReceiver               = true
           serviceMonitorSelectorNilUsesHelmValues = false
           podMonitorSelectorNilUsesHelmValues     = false
@@ -191,6 +192,16 @@ resource "helm_release" "loki" {
         }
         storage = {
           type = "filesystem"
+        }
+        compactor = {
+          working_directory      = "/var/loki/compactor"
+          compaction_interval    = "10m"
+          retention_enabled      = true
+          retention_delete_delay = "2h"
+          delete_request_store   = "filesystem"
+        }
+        limits_config = {
+          retention_period = var.loki_retention
         }
         schemaConfig = {
           configs = [

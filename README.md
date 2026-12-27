@@ -241,7 +241,14 @@ sudo zypper install -y \
    systemctl --user daemon-reexec
    ```
 
-3. **Install and start Rootless Docker**:
+3. **Configure Rootless Docker log rotation** (rootless Docker ignores `/etc/docker/daemon.json` and reads `~/.config/docker/daemon.json`, so without this the outer `k3d-local-*` container logs grow unbounded):
+   ```bash
+   mkdir -p ~/.config/docker
+   printf '{\n  "log-driver": "json-file",\n  "log-opts": {\n    "max-size": "10m",\n    "max-file": "3"\n  }\n}\n' \
+     > ~/.config/docker/daemon.json
+   ```
+
+4. **Install and start Rootless Docker**:
    ```bash
    dockerd-rootless-setuptool.sh check
    dockerd-rootless-setuptool.sh install
@@ -250,7 +257,7 @@ sudo zypper install -y \
    sudo loginctl enable-linger "$(whoami)"
    ```
 
-4. **Verify cgroups v2 delegation and rootless Docker**:
+5. **Verify cgroups v2 delegation and rootless Docker**:
    ```bash
    cat /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/app.slice/docker.service/cgroup.controllers
    # Expected: cpuset cpu io memory pids

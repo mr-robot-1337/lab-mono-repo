@@ -23,13 +23,13 @@ run "provisions_full_lgtm_stack_and_datasources" {
   }
 
   assert {
-    condition     = strcontains(helm_release.kube_prometheus_stack.values[0], "enableRemoteWriteReceiver") && strcontains(helm_release.kube_prometheus_stack.values[0], "tracesToLogsV2")
-    error_message = "Prometheus remote write receiver and Tempo tracesToLogsV2 correlation must be configured."
+    condition     = strcontains(helm_release.kube_prometheus_stack.values[0], "enableRemoteWriteReceiver") && strcontains(helm_release.kube_prometheus_stack.values[0], "tracesToLogsV2") && strcontains(helm_release.kube_prometheus_stack.values[0], "retentionSize")
+    error_message = "Prometheus remote write receiver, retentionSize cap, and Tempo tracesToLogsV2 correlation must be configured."
   }
 
   assert {
-    condition     = strcontains(helm_release.loki.values[0], "SingleBinary")
-    error_message = "Loki must be configured in SingleBinary mode for local lab."
+    condition     = strcontains(helm_release.loki.values[0], "SingleBinary") && strcontains(helm_release.loki.values[0], "retention_enabled") && strcontains(helm_release.loki.values[0], "retention_period") && strcontains(helm_release.loki.values[0], "delete_request_store")
+    error_message = "Loki must be configured in SingleBinary mode with compactor retention enabled."
   }
 
   assert {

@@ -76,3 +76,21 @@ variable "tempo_version" {
   type        = string
   default     = null
 }
+
+variable "prometheus_retention" {
+  description = "Time-based retention window for Prometheus TSDB blocks."
+  type        = string
+  default     = "2d"
+}
+
+variable "prometheus_retention_size" {
+  description = "Hard size cap for Prometheus TSDB storage (e.g., 2GB)."
+  type        = string
+  default     = "2GB"
+}
+
+variable "loki_retention" {
+  description = "Compactor retention period for Loki log chunks and TSDB indexes (e.g., 48h)."
+  type        = string
+  default     = "48h"
+}
