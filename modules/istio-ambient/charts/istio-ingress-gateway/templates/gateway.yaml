@@ -1,3 +1,22 @@
+{{- if .Values.enableSpire }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.gatewayName }}-spire-options
+  namespace: {{ .Release.Namespace }}
+data:
+  deployment: |
+    spec:
+      template:
+        spec:
+          volumes:
+            - name: workload-socket
+              emptyDir: null
+              csi:
+                driver: "csi.spiffe.io"
+                readOnly: true
+---
+{{- end }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -5,6 +24,15 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   gatewayClassName: istio
+  {{- if .Values.enableSpire }}
+  infrastructure:
+    labels:
+      spiffe.io/spire-managed-identity: "true"
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: {{ .Values.gatewayName }}-spire-options
+  {{- end }}
   listeners:
     - name: http
       hostname: "*.{{ .Values.domain }}"

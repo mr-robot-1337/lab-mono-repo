@@ -49,6 +49,9 @@ locals {
 resource "kubernetes_namespace_v1" "observability" {
   metadata {
     name = var.namespace
+    labels = var.enable_sidecar_injection ? {
+      "istio-injection" = "enabled"
+    } : {}
   }
 }
 
@@ -326,10 +329,13 @@ resource "helm_release" "observability_extras" {
 
   values = [
     yamlencode({
-      istioNamespace = var.istio_namespace
-      gatewayName    = var.gateway_name
-      grafanaHost    = local.grafana_host
-      grafanaService = "kube-prometheus-stack-grafana"
+      istioNamespace       = var.istio_namespace
+      spireServerNamespace = var.spire_server_namespace
+      spireSystemNamespace = var.spire_system_namespace
+      gatewayName          = var.gateway_name
+      grafanaHost          = local.grafana_host
+      grafanaService       = "kube-prometheus-stack-grafana"
+      chartHash            = sha1(join("", [for f in fileset("${path.module}/charts/observability-extras", "**") : filesha1("${path.module}/charts/observability-extras/${f}")]))
     })
   ]
 

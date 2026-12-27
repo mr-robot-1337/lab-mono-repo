@@ -24,6 +24,7 @@ dependency "istio" {
     namespace    = "istio-system"
     gateway_name = "istio-ingress"
     domain       = "lab.localhost"
+    mesh_mode    = "sidecar"
   }
   mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "destroy"]
 }
@@ -53,6 +54,7 @@ inputs = {
   namespace          = values.namespace
   istio_namespace    = dependency.istio.outputs.namespace
   gateway_name       = dependency.istio.outputs.gateway_name
+  mesh_mode          = values.mesh_mode
   waypoint_name      = values.waypoint_name
   domain             = dependency.istio.outputs.domain
   http_port          = dependency.cluster.outputs.http_port

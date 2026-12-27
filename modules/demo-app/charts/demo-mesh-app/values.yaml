@@ -1,5 +1,6 @@
 istioNamespace: istio-system
 gatewayName: istio-ingress
+enableWaypoint: true
 waypointName: waypoint
 appHost: app.lab.localhost
 imageTag: "1.20.3"

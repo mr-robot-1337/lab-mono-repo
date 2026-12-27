@@ -1,0 +1,6 @@
+trustDomain: lab.local
+enableTornjak: true
+istioNamespace: istio-system
+gatewayName: istio-ingress
+tornjakHost: tornjak.lab.localhost
+tornjakApiHost: tornjak-api.lab.localhost

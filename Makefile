@@ -79,6 +79,7 @@ urls: ## Print local lab access URLs
 	@echo "Kiali:    http://kiali.lab.localhost:8080"
 	@echo "Headlamp: http://headlamp.lab.localhost:8080 (run 'make headlamp-token' for login token)"
 	@echo "Argo CD:  http://argocd.lab.localhost:8080   (admin / run 'make argocd-password')"
+	@echo "Tornjak:  http://tornjak.lab.localhost:8080  (SPIRE Identity Management UI)"
 	@echo "Demo App: http://app.lab.localhost:8080/productpage"
 
 grafana-password: ## Print the Grafana admin password from Kubernetes Secret

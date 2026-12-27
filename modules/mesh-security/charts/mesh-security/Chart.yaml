@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mesh-security
+description: Mesh-wide STRICT PeerAuthentication and SPIFFE-principal zero-trust AuthorizationPolicies
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -53,6 +53,24 @@ variable "alloy_version" {
   default     = null
 }
 
+variable "enable_sidecar_injection" {
+  description = "Label observability namespace with istio-injection=enabled for SPIRE-backed sidecar mTLS."
+  type        = bool
+  default     = false
+}
+
+variable "spire_server_namespace" {
+  description = "Namespace running SPIRE Server for Prometheus scraping."
+  type        = string
+  default     = "spire-server"
+}
+
+variable "spire_system_namespace" {
+  description = "Namespace running SPIRE Agent for Prometheus scraping."
+  type        = string
+  default     = "spire-system"
+}
+
 variable "tempo_version" {
   description = "Optional Helm chart version pin for tempo (null = latest)."
   type        = string

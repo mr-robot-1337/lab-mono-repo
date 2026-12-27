@@ -1,3 +1,4 @@
 gatewayName: istio-ingress
 domain: lab.localhost
 tracingSamplingPercentage: 100
+enableSpire: false

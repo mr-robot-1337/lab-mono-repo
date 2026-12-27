@@ -18,18 +18,18 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
-  name: istio-ambient-ztunnel
+  name: istio-envoy-proxies
   namespace: {{ .Release.Namespace }}
 spec:
   namespaceSelector:
-    matchNames:
-      - {{ .Values.istioNamespace }}
+    any: true
   selector:
-    matchLabels:
-      app: ztunnel
+    matchExpressions:
+      - key: security.istio.io/tlsMode
+        operator: Exists
   podMetricsEndpoints:
     - path: /stats/prometheus
-      targetPort: 15020
+      targetPort: 15090
       interval: 15s
 ---
 apiVersion: monitoring.coreos.com/v1
@@ -47,4 +47,38 @@ spec:
   podMetricsEndpoints:
     - path: /stats/prometheus
       targetPort: 15020
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: spire-server-metrics
+  namespace: {{ .Release.Namespace }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.spireServerNamespace }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: server
+  podMetricsEndpoints:
+    - path: /metrics
+      targetPort: 9988
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: spire-agent-metrics
+  namespace: {{ .Release.Namespace }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.spireSystemNamespace }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agent
+  podMetricsEndpoints:
+    - path: /metrics
+      targetPort: 9988
       interval: 15s

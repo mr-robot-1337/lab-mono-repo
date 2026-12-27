@@ -43,6 +43,12 @@ variable "grafana_external_url" {
   type        = string
 }
 
+variable "enable_sidecar_injection" {
+  description = "Inject a SPIRE-backed Envoy sidecar into Kiali so Kiali communicates over STRICT mTLS."
+  type        = bool
+  default     = false
+}
+
 variable "grafana_internal_url" {
   description = "In-cluster Grafana service URL."
   type        = string

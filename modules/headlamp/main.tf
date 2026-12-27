@@ -6,6 +6,9 @@ locals {
 resource "kubernetes_namespace_v1" "headlamp" {
   metadata {
     name = var.namespace
+    labels = var.enable_sidecar_injection ? {
+      "istio-injection" = "enabled"
+    } : {}
   }
 }
 

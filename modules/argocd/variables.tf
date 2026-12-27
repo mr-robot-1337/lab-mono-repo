@@ -34,6 +34,12 @@ variable "http_port" {
   default     = 8080
 }
 
+variable "enable_sidecar_injection" {
+  description = "Label argocd namespace with istio-injection=enabled for SPIRE-backed sidecar mTLS."
+  type        = bool
+  default     = false
+}
+
 variable "enable_metrics" {
   description = "Enable Prometheus metrics and ServiceMonitors for Argo CD components."
   type        = bool
