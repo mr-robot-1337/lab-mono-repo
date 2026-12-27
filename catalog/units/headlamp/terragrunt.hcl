@@ -52,4 +52,5 @@ inputs = {
   http_port                    = dependency.cluster.outputs.http_port
   admin_service_account_name   = values.admin_service_account_name
   create_admin_service_account = values.create_admin_service_account
+  enable_sidecar_injection     = values.enable_sidecar_injection
 }

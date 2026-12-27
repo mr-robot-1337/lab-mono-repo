@@ -17,15 +17,22 @@ resource "helm_release" "kiali_server" {
       auth = {
         strategy = "anonymous"
       }
-      deployment = {
-        view_only_mode = false
-        resources = {
-          requests = {
-            cpu    = "50m"
-            memory = "128Mi"
+      deployment = merge(
+        {
+          view_only_mode = false
+          resources = {
+            requests = {
+              cpu    = "50m"
+              memory = "128Mi"
+            }
           }
-        }
-      }
+        },
+        var.enable_sidecar_injection ? {
+          pod_labels = {
+            "sidecar.istio.io/inject" = "true"
+          }
+        } : {}
+      )
       server = {
         web_root = "/"
       }

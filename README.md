@@ -1,6 +1,6 @@
-# K3s + Istio Ambient + Grafana LGTM Lab (Terraform & Terragrunt Stack Monorepo)
+# K3s + SPIFFE/SPIRE + Istio STRICT mTLS + Grafana LGTM Lab (Terraform & Terragrunt Stack Monorepo)
 
-A zero-cloud-cost, production-structured local Kubernetes service-mesh and observability lab built on **k3s (via k3d)**, **Istio Ambient Mesh** (sidecarless `ztunnel` L4 mTLS + L7 Waypoint proxies), and the full **Grafana LGTM + Kiali** stack—orchestrated end-to-end as a **Terraform + Terragrunt Stack monorepo** with native module unit tests.
+A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh and observability lab built on **k3s (via k3d)**, **SPIFFE / SPIRE** (native Envoy SDS workload attestation via `csi.spiffe.io`), **Istio `STRICT` mTLS + SPIFFE `AuthorizationPolicy`**, and the full **Grafana LGTM + Kiali + Headlamp + Argo CD** stack—orchestrated end-to-end as a **10-unit Terraform + Terragrunt Stack monorepo** with native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
 
 ---
 
@@ -8,26 +8,34 @@ A zero-cloud-cost, production-structured local Kubernetes service-mesh and obser
 
 ```mermaid
 flowchart TD
-    U0["00-cluster (k3d / k3s: 1 server + 2 agents)"] --> U1["10-gateway-api (Gateway API v1.7.1 CRDs)"]
-    U1 --> U2["20-istio-ambient (base, cni, istiod, ztunnel, Gateway)"]
-    U2 --> U3["30-observability (Prometheus, Grafana, Loki, Alloy, Tempo)"]
-    U2 --> U45["45-headlamp (Headlamp Kubernetes UI)"]
-    U2 --> U5["50-demo-app (Ambient NS, Waypoint, Bookinfo)"]
-    U3 --> U4["40-kiali (Kiali Topology UI)"]
-    U3 --> U46["46-argocd (Argo CD GitOps)"]
+    U0["00-cluster (k3d / K3s v1.37.4: 1 server + 2 agents)"] --> U1["10-gateway-api (Gateway API v1.7.1 CRDs)"]
+    U0 --> U15["15-spire (SPIRE Server, Agents, CSI Driver, ClusterSPIFFEID)"]
+    U1 --> U2["20-istio-ambient (Istio 1.32.2 Sidecar + SPIRE SDS + Ingress Gateway)"]
+    U15 --> U2
+    U2 --> U3["30-observability (Mesh-enrolled Prometheus, Grafana, Loki, Alloy, Tempo)"]
+    U2 --> U45["45-headlamp (Mesh-enrolled Headlamp UI)"]
+    U2 --> U5["50-demo-app (Mesh-enrolled Bookinfo + Loadgen)"]
+    U3 --> U4["40-kiali (Mesh-enrolled Kiali Topology UI)"]
+    U3 --> U46["46-argocd (Mesh-enrolled Argo CD GitOps)"]
+    U3 --> U60["60-mesh-security (STRICT PeerAuthentication + SPIFFE AuthorizationPolicies)"]
+    U45 --> U60
+    U46 --> U60
+    U5 --> U60
     U3 -.->|"Metrics / Logs / Traces"| U5
 ```
 
 | Layer | Terragrunt Unit | Terraform Module | Key Components |
 | :--- | :--- | :--- | :--- |
-| **Cluster** | `00-cluster` | `modules/k3d-cluster` | 3-node k3s via `k3d` (Traefik disabled, Rootless Docker `KubeletInUserNamespace`, ports `8080`/`8443`) |
+| **Cluster** | `00-cluster` | `modules/k3d-cluster` | 3-node K3s `v1.37.4` via `k3d` (Traefik disabled, Rootless Docker `KubeletInUserNamespace`, ports `8080`/`8443`) |
 | **Gateway API** | `10-gateway-api` | `modules/gateway-api-crds` | Kubernetes Gateway API `v1.7.1` standard CRDs (`Gateway`, `HTTPRoute`) |
-| **Service Mesh** | `20-istio-ambient` | `modules/istio-ambient` | Istio `1.32.2` (`base`, `cni`, `istiod`, `ztunnel` via OCI charts, `profile=ambient`, `global.platform=k3d`), shared `istio-ingress` Gateway, OTLP `Telemetry` |
-| **Observability** | `30-observability` | `modules/observability` | `kube-prometheus-stack` (Prometheus + Alertmanager + Grafana + Istio dashboards), `Loki` (SingleBinary), `Grafana Alloy` (log shipper), `Tempo` (OTLP traces + service-graph/span-metrics) |
-| **Mesh UI** | `40-kiali` | `modules/kiali` | Kiali wired to Prometheus, Tempo, and Grafana + `HTTPRoute` |
-| **Cluster UI** | `45-headlamp` | `modules/headlamp` | Headlamp in-cluster Kubernetes UI + `headlamp-admin` RBAC + `HTTPRoute` |
-| **GitOps** | `46-argocd` | `modules/argocd` | Argo CD (`server.insecure` behind Istio Gateway) + Prometheus `ServiceMonitor`s + `HTTPRoute` |
-| **Demo Workload** | `50-demo-app` | `modules/demo-app` | Ambient-enrolled `demo-app` namespace (`HBONE` L4 mTLS), L7 `istio-waypoint` proxy, Istio Bookinfo, background load generator |
+| **Identity Plane** | `15-spire` | `modules/spire` | Hardened SPIRE Server, Agent DaemonSet (`k8s_psat`), Controller Manager, SPIFFE CSI Driver (`csi.spiffe.io`), `ClusterSPIFFEID` (`trustDomain: lab.local`), and **Tornjak** SPIRE UI/API |
+| **Service Mesh** | `20-istio-ambient` | `modules/istio-ambient` | Istio `1.32.2` Sidecar + native SPIRE SDS (`csi.spiffe.io` on every Envoy sidecar and `istio-ingress` Gateway via `parametersRef`), OTLP `Telemetry` |
+| **Observability** | `30-observability` | `modules/observability` | Mesh-enrolled `kube-prometheus-stack`, `Loki`, `Grafana Alloy`, `Tempo`, SPIRE `PodMonitor`s, and SPIFFE/SPIRE Grafana dashboard |
+| **Mesh UI** | `40-kiali` | `modules/kiali` | Mesh-enrolled Kiali wired to Prometheus, Tempo, and Grafana + `HTTPRoute` |
+| **Cluster UI** | `45-headlamp` | `modules/headlamp` | Mesh-enrolled Headlamp Kubernetes UI + `headlamp-admin` RBAC + `HTTPRoute` |
+| **GitOps** | `46-argocd` | `modules/argocd` | Mesh-enrolled Argo CD (`server.insecure` behind Istio Gateway) + Prometheus `ServiceMonitor`s + `HTTPRoute` |
+| **Demo Workload** | `50-demo-app` | `modules/demo-app` | Mesh-enrolled `demo-app` namespace (Bookinfo + background traffic generator) |
+| **Zero-Trust Policy** | `60-mesh-security` | `modules/mesh-security` | Mesh-wide `PeerAuthentication: STRICT` + explicit SPIFFE-principal (`lab.local/ns/.../sa/...`) `AuthorizationPolicy` rules across all 4 app/platform namespaces |
 
 ### Repository Layout
 
@@ -49,7 +57,9 @@ lab-mono-repo/
 ├── modules/                        # Reusable Terraform modules + native tests/*.tftest.hcl
 │   ├── k3d-cluster/
 │   ├── gateway-api-crds/
+│   ├── spire/                      # + charts/spire-identities/
 │   ├── istio-ambient/              # + charts/istio-ingress-gateway/
+│   ├── mesh-security/              # + charts/mesh-security/ (STRICT mTLS + SPIFFE AuthorizationPolicies)
 │   ├── observability/              # + charts/observability-extras/
 │   ├── kiali/                      # + charts/kiali-route/
 │   ├── headlamp/                   # + charts/headlamp-route/
@@ -59,14 +69,29 @@ lab-mono-repo/
 └── live/
     ├── root.hcl                    # Centralized local backend & repo root helper
     └── local/
-        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring all 8 units
+        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring all 10 units
 ```
 
 ---
 
 ## System Running (Screenshots)
 
-### 1. k3s Cluster, Istio Ambient (`HBONE`), Gateway API & Observability Pods
+### 0. SPIFFE / SPIRE Cryptographic X.509 SVIDs & Zero-Trust `STRICT` mTLS
+All 3 K3s `v1.37.4` nodes attested via `k8s_psat`, live SPIRE-issued X.509 SVIDs (`issuer=C=US, O=Lab-SPIRE-CA, CN=lab.local`, `URI:spiffe://lab.local/ns/.../sa/...`) verified inside Envoy SDS across `demo-app`, `istio-ingress`, `observability`, `argocd`, and `headlamp`, enforced by `PeerAuthentication: STRICT` and SPIFFE `AuthorizationPolicy` rules:
+
+![SPIFFE SPIRE X.509 SVID and STRICT mTLS Verification](docs/screenshots/10-spire-cli-proof.png)
+
+### 1. Grafana — SPIFFE / SPIRE Identity & `STRICT` mTLS Overview (`http://grafana.lab.localhost:8080`)
+Live Prometheus telemetry tracking `STRICT` `mutual_tls` request rates, active Envoy SDS connections & cached SPIFFE SVIDs per `spire-agent` node, synced workload entries, and HTTP status codes:
+
+![Grafana SPIFFE SPIRE Identity and STRICT mTLS Dashboard](docs/screenshots/09-spire-mtls-dashboard.png)
+
+### 2. Tornjak — SPIRE Identity Management UI (`http://tornjak.lab.localhost:8080`)
+Official CNCF SPIRE management dashboard (`SPIRE: Active`) displaying attested `k8s_psat` agents, registered SPIFFE IDs (`spiffe://lab.local/ns/.../sa/...`), selectors, and trust bundles backed by `http://tornjak-api.lab.localhost:8080`:
+
+![Tornjak SPIRE Identity Management UI](docs/screenshots/11-tornjak-spire-ui.png)
+
+### 3. k3s Cluster, Istio, Gateway API & Observability Pods
 All 3 k3s nodes (`Ready`), `istio-cni-node` + `ztunnel` DaemonSets, sidecarless Bookinfo pods enrolled with `PROTOCOL: HBONE`, L7 `waypoint` Gateway (`Programmed: True`), and full LGTM pods running with zero restarts:
 
 ![k3s Cluster, Istio Ambient HBONE Workloads, and Observability Pods](docs/screenshots/06-cluster-mesh-cli.png)
@@ -371,6 +396,7 @@ make down-graceful
 | **Kiali** (Ambient Service Mesh Graph) | `http://kiali.lab.localhost:8080` | Anonymous (lab mode) |
 | **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | Token via `make headlamp-token` |
 | **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `admin` / `make argocd-password` |
+| **Tornjak** (SPIRE Identity Management UI) | `http://tornjak.lab.localhost:8080` | None (lab mode; API at `tornjak-api.lab.localhost:8080`) |
 | **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | None |
 
 ### Remote Access via SSH / VS Code Remote - SSH

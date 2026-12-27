@@ -6,6 +6,8 @@ run "configures_ambient_mode_and_k3d_platform" {
 
   variables {
     istio_version               = "1.32.2"
+    mesh_mode                   = "ambient"
+    enable_spire                = false
     namespace                   = "istio-system"
     platform                    = "k3d"
     domain                      = "lab.localhost"
@@ -21,17 +23,17 @@ run "configures_ambient_mode_and_k3d_platform" {
   }
 
   assert {
-    condition     = helm_release.istio_base.version == "1.32.2" && helm_release.istio_cni.version == "1.32.2" && helm_release.istiod.version == "1.32.2" && helm_release.ztunnel.version == "1.32.2"
+    condition     = helm_release.istio_base.version == "1.32.2" && helm_release.istio_cni[0].version == "1.32.2" && helm_release.istiod.version == "1.32.2" && helm_release.ztunnel[0].version == "1.32.2"
     error_message = "All Istio Ambient Helm charts must use the pinned istio_version."
   }
 
   assert {
-    condition     = strcontains(helm_release.istio_cni.values[0], "\"profile\": \"ambient\"") || strcontains(helm_release.istio_cni.values[0], "profile: ambient")
+    condition     = strcontains(helm_release.istio_cni[0].values[0], "\"profile\": \"ambient\"") || strcontains(helm_release.istio_cni[0].values[0], "profile: ambient")
     error_message = "istio-cni must be configured with profile=ambient."
   }
 
   assert {
-    condition     = strcontains(helm_release.istio_cni.values[0], "k3d") && strcontains(helm_release.ztunnel.values[0], "k3d") && strcontains(helm_release.istio_cni.values[0], "/var/lib/rancher/k3s/data/cni")
+    condition     = strcontains(helm_release.istio_cni[0].values[0], "k3d") && strcontains(helm_release.ztunnel[0].values[0], "k3d") && strcontains(helm_release.istio_cni[0].values[0], "/var/lib/rancher/k3s/data/cni")
     error_message = "istio-cni and ztunnel must set global.platform=k3d and K3s v1.32+ cniBinDir (/var/lib/rancher/k3s/data/cni)."
   }
 
@@ -43,6 +45,33 @@ run "configures_ambient_mode_and_k3d_platform" {
   assert {
     condition     = output.gateway_name == "istio-ingress" && output.domain == "lab.localhost"
     error_message = "Unexpected gateway_name or domain outputs."
+  }
+}
+
+run "configures_sidecar_mode_with_spire_sds_csi" {
+  command = plan
+
+  variables {
+    istio_version = "1.32.2"
+    mesh_mode     = "sidecar"
+    enable_spire  = true
+    trust_domain  = "lab.local"
+    platform      = "k3d"
+  }
+
+  assert {
+    condition     = length(helm_release.istio_cni) == 0 && length(helm_release.ztunnel) == 0
+    error_message = "Sidecar mode must not install Ambient istio-cni or ztunnel charts."
+  }
+
+  assert {
+    condition     = strcontains(helm_release.istiod.values[0], "csi.spiffe.io") && strcontains(helm_release.istiod.values[0], "lab.local")
+    error_message = "Sidecar+SPIRE mode must configure csi.spiffe.io injector template and trustDomain=lab.local."
+  }
+
+  assert {
+    condition     = strcontains(helm_release.ingress_gateway.values[0], "enableSpire") && output.trust_domain == "lab.local" && output.mesh_mode == "sidecar"
+    error_message = "Ingress gateway and outputs must reflect sidecar+SPIRE configuration."
   }
 }
 

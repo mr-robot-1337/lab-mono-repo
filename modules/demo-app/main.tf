@@ -1,14 +1,19 @@
 locals {
-  app_host = "app.${var.domain}"
+  app_host   = "app.${var.domain}"
+  is_ambient = var.mesh_mode == "ambient"
+
+  namespace_labels = local.is_ambient ? {
+    "istio.io/dataplane-mode" = "ambient"
+    "istio.io/use-waypoint"   = var.waypoint_name
+    } : {
+    "istio-injection" = "enabled"
+  }
 }
 
 resource "kubernetes_namespace_v1" "demo_app" {
   metadata {
-    name = var.namespace
-    labels = {
-      "istio.io/dataplane-mode" = "ambient"
-      "istio.io/use-waypoint"   = var.waypoint_name
-    }
+    name   = var.namespace
+    labels = local.namespace_labels
   }
 }
 
@@ -23,6 +28,7 @@ resource "helm_release" "demo_mesh_app" {
     yamlencode({
       istioNamespace = var.istio_namespace
       gatewayName    = var.gateway_name
+      enableWaypoint = local.is_ambient
       waypointName   = var.waypoint_name
       appHost        = local.app_host
       imageTag       = var.bookinfo_image_tag

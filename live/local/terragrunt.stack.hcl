@@ -1,7 +1,9 @@
 locals {
   cluster_name  = "local"
   domain        = "lab.localhost"
+  trust_domain  = "lab.local"
   istio_version = "1.32.2"
+  mesh_mode     = "sidecar"
 }
 
 unit "cluster" {
@@ -31,6 +33,19 @@ unit "gateway_api" {
   }
 }
 
+unit "spire" {
+  source = "../../catalog/units/spire"
+  path   = "15-spire"
+
+  values = {
+    cluster_path     = "../00-cluster"
+    gateway_api_path = "../10-gateway-api"
+    trust_domain     = local.trust_domain
+    enable_tornjak   = true
+    domain           = local.domain
+  }
+}
+
 unit "istio_ambient" {
   source = "../../catalog/units/istio-ambient"
   path   = "20-istio-ambient"
@@ -38,7 +53,10 @@ unit "istio_ambient" {
   values = {
     cluster_path                = "../00-cluster"
     gateway_api_path            = "../10-gateway-api"
+    spire_path                  = "../15-spire"
     istio_version               = local.istio_version
+    mesh_mode                   = local.mesh_mode
+    enable_spire                = true
     namespace                   = "istio-system"
     platform                    = "k3d"
     domain                      = local.domain
@@ -54,9 +72,10 @@ unit "observability" {
   path   = "30-observability"
 
   values = {
-    cluster_path = "../00-cluster"
-    istio_path   = "../20-istio-ambient"
-    namespace    = "observability"
+    cluster_path             = "../00-cluster"
+    istio_path               = "../20-istio-ambient"
+    namespace                = "observability"
+    enable_sidecar_injection = true
   }
 }
 
@@ -65,9 +84,10 @@ unit "kiali" {
   path   = "40-kiali"
 
   values = {
-    cluster_path       = "../00-cluster"
-    istio_path         = "../20-istio-ambient"
-    observability_path = "../30-observability"
+    cluster_path             = "../00-cluster"
+    istio_path               = "../20-istio-ambient"
+    observability_path       = "../30-observability"
+    enable_sidecar_injection = true
   }
 }
 
@@ -81,6 +101,7 @@ unit "headlamp" {
     namespace                    = "headlamp"
     admin_service_account_name   = "headlamp-admin"
     create_admin_service_account = true
+    enable_sidecar_injection     = true
   }
 }
 
@@ -89,11 +110,12 @@ unit "argocd" {
   path   = "46-argocd"
 
   values = {
-    cluster_path       = "../00-cluster"
-    istio_path         = "../20-istio-ambient"
-    observability_path = "../30-observability"
-    namespace          = "argocd"
-    enable_metrics     = true
+    cluster_path             = "../00-cluster"
+    istio_path               = "../20-istio-ambient"
+    observability_path       = "../30-observability"
+    namespace                = "argocd"
+    enable_metrics           = true
+    enable_sidecar_injection = true
   }
 }
 
@@ -106,8 +128,25 @@ unit "demo_app" {
     istio_path         = "../20-istio-ambient"
     observability_path = "../30-observability"
     namespace          = "demo-app"
+    mesh_mode          = local.mesh_mode
     waypoint_name      = "waypoint"
     bookinfo_image_tag = "1.20.3"
     enable_loadgen     = true
+  }
+}
+
+unit "mesh_security" {
+  source = "../../catalog/units/mesh-security"
+  path   = "60-mesh-security"
+
+  values = {
+    cluster_path       = "../00-cluster"
+    istio_path         = "../20-istio-ambient"
+    observability_path = "../30-observability"
+    headlamp_path      = "../45-headlamp"
+    argocd_path        = "../46-argocd"
+    demo_app_path      = "../50-demo-app"
+    trust_domain       = local.trust_domain
+    mtls_mode          = "STRICT"
   }
 }

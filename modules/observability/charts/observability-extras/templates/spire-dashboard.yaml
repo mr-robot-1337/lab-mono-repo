@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spire-mtls-overview-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  spire-mtls-overview.json: |
+    {
+      "uid": "spire-mtls-lab",
+      "title": "SPIFFE / SPIRE Identity & STRICT mTLS Overview",
+      "tags": ["spiffe", "spire", "istio", "mtls", "zero-trust"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "refresh": "15s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "STRICT SPIRE mTLS HTTP Requests / sec by Namespace",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (destination_workload_namespace, destination_workload) (rate(istio_requests_total{connection_security_policy=\"mutual_tls\"}[2m]))",
+              "legendFormat": "{{`{{destination_workload_namespace}}/{{destination_workload}} [mutual_tls]`}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Active Envoy SDS Connections & Cached SPIFFE SVIDs per Node",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (pod) (spire_agent_sds_api_connections)",
+              "legendFormat": "{{`{{pod}} SDS connections`}}"
+            },
+            {
+              "expr": "sum by (pod) (spire_agent_lru_cache_svid_map_size)",
+              "legendFormat": "{{`{{pod}} cached SVIDs`}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "SPIRE Agent Synced Workload Entries & Bundles per Node",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (pod) (spire_agent_sync_entries_total)",
+              "legendFormat": "{{`{{pod}} synced entries`}}"
+            },
+            {
+              "expr": "sum by (pod) (spire_agent_sync_bundles_total)",
+              "legendFormat": "{{`{{pod}} trust bundles`}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "STRICT mTLS Requests by HTTP Status (200 Allowed vs 403 RBAC Denied)",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (destination_workload_namespace, response_code) (increase(istio_requests_total{connection_security_policy=\"mutual_tls\"}[5m]))",
+              "legendFormat": "{{`{{destination_workload_namespace}} (HTTP {{response_code}})`}}"
+            }
+          ]
+        }
+      ]
+    }

@@ -45,10 +45,11 @@ generate "k8s_providers" {
 }
 
 inputs = {
-  namespace              = values.namespace
-  istio_namespace        = dependency.istio.outputs.namespace
-  gateway_name           = dependency.istio.outputs.gateway_name
-  domain                 = dependency.istio.outputs.domain
-  http_port              = dependency.cluster.outputs.http_port
-  grafana_admin_password = get_env("GRAFANA_ADMIN_PASSWORD", "") != "" ? get_env("GRAFANA_ADMIN_PASSWORD", "") : null
+  namespace                = values.namespace
+  istio_namespace          = dependency.istio.outputs.namespace
+  gateway_name             = dependency.istio.outputs.gateway_name
+  domain                   = dependency.istio.outputs.domain
+  http_port                = dependency.cluster.outputs.http_port
+  enable_sidecar_injection = values.enable_sidecar_injection
+  grafana_admin_password   = get_env("GRAFANA_ADMIN_PASSWORD", "") != "" ? get_env("GRAFANA_ADMIN_PASSWORD", "") : null
 }

@@ -40,6 +40,12 @@ variable "admin_service_account_name" {
   default     = "headlamp-admin"
 }
 
+variable "enable_sidecar_injection" {
+  description = "Label headlamp namespace with istio-injection=enabled for SPIRE-backed sidecar mTLS."
+  type        = bool
+  default     = false
+}
+
 variable "create_admin_service_account" {
   description = "Create a lab cluster-admin ServiceAccount for Headlamp token authentication."
   type        = bool

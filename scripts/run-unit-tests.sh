@@ -11,7 +11,9 @@ terraform fmt -check -recursive "${ROOT_DIR}/modules"
 
 log "2. Linting and rendering local Helm charts"
 for chart in \
+  "${ROOT_DIR}/modules/spire/charts/spire-identities" \
   "${ROOT_DIR}/modules/istio-ambient/charts/istio-ingress-gateway" \
+  "${ROOT_DIR}/modules/mesh-security/charts/mesh-security" \
   "${ROOT_DIR}/modules/observability/charts/observability-extras" \
   "${ROOT_DIR}/modules/kiali/charts/kiali-route" \
   "${ROOT_DIR}/modules/headlamp/charts/headlamp-route" \
@@ -26,7 +28,9 @@ log "3. Running native Terraform unit tests (terraform test) on every module"
 for mod in \
   k3d-cluster \
   gateway-api-crds \
+  spire \
   istio-ambient \
+  mesh-security \
   observability \
   kiali \
   headlamp \
@@ -41,13 +45,13 @@ for mod in \
   )
 done
 
-log "4. Generating Terragrunt stack and verifying all 8 stack units"
+log "4. Generating Terragrunt stack and verifying all 10 stack units"
 (
   cd "${ROOT_DIR}/live/local"
   terragrunt stack generate
 )
 
-for unit in 00-cluster 10-gateway-api 20-istio-ambient 30-observability 40-kiali 45-headlamp 46-argocd 50-demo-app; do
+for unit in 00-cluster 10-gateway-api 15-spire 20-istio-ambient 30-observability 40-kiali 45-headlamp 46-argocd 50-demo-app 60-mesh-security; do
   unit_dir="${ROOT_DIR}/live/local/.terragrunt-stack/${unit}"
   if [[ ! -f "${unit_dir}/terragrunt.hcl" ]]; then
     echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2

@@ -4,6 +4,29 @@ variable "istio_version" {
   default     = "1.32.2"
 }
 
+variable "mesh_mode" {
+  description = "Istio data plane mode: 'ambient' (ztunnel + waypoints) or 'sidecar' (Envoy sidecar per pod with native SPIRE SDS)."
+  type        = string
+  default     = "ambient"
+
+  validation {
+    condition     = contains(["ambient", "sidecar"], var.mesh_mode)
+    error_message = "mesh_mode must be either 'ambient' or 'sidecar'."
+  }
+}
+
+variable "enable_spire" {
+  description = "Configure Istio sidecars and Gateway API gateways to fetch SPIFFE SVIDs directly from SPIRE via csi.spiffe.io."
+  type        = bool
+  default     = false
+}
+
+variable "trust_domain" {
+  description = "SPIFFE trust domain for Istio mesh identities (must match SPIRE trustDomain when enable_spire is true)."
+  type        = string
+  default     = "cluster.local"
+}
+
 variable "namespace" {
   description = "Namespace for the Istio control plane and Ambient data plane."
   type        = string

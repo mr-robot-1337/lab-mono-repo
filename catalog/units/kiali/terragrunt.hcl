@@ -52,11 +52,12 @@ generate "k8s_providers" {
 }
 
 inputs = {
-  namespace            = dependency.istio.outputs.namespace
-  gateway_name         = dependency.istio.outputs.gateway_name
-  domain               = dependency.istio.outputs.domain
-  http_port            = dependency.cluster.outputs.http_port
-  prometheus_url       = dependency.observability.outputs.prometheus_url
-  tempo_url            = dependency.observability.outputs.tempo_url
-  grafana_external_url = dependency.observability.outputs.grafana_url
+  namespace                = dependency.istio.outputs.namespace
+  gateway_name             = dependency.istio.outputs.gateway_name
+  domain                   = dependency.istio.outputs.domain
+  http_port                = dependency.cluster.outputs.http_port
+  prometheus_url           = dependency.observability.outputs.prometheus_url
+  tempo_url                = dependency.observability.outputs.tempo_url
+  grafana_external_url     = dependency.observability.outputs.grafana_url
+  enable_sidecar_injection = values.enable_sidecar_injection
 }

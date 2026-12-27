@@ -1,4 +1,6 @@
 istioNamespace: istio-system
+spireServerNamespace: spire-server
+spireSystemNamespace: spire-system
 gatewayName: istio-ingress
 grafanaHost: grafana.lab.localhost
 grafanaService: kube-prometheus-stack-grafana

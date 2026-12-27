@@ -1,0 +1,41 @@
+{{- if .Values.enableTornjak }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tornjak
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gatewayName }}
+      namespace: {{ .Values.istioNamespace }}
+  hostnames:
+    - {{ .Values.tornjakHost }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: spire-tornjak-frontend
+          port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tornjak-api
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gatewayName }}
+      namespace: {{ .Values.istioNamespace }}
+  hostnames:
+    - {{ .Values.tornjakApiHost }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: spire-tornjak-backend
+          port: 10000
+{{- end }}

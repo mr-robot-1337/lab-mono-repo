@@ -22,6 +22,15 @@ dependency "gateway_api" {
   skip_outputs = true
 }
 
+dependency "spire" {
+  config_path = values.spire_path
+
+  mock_outputs = {
+    trust_domain = "lab.local"
+  }
+  mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "destroy"]
+}
+
 generate "k8s_providers" {
   path      = "providers.tf"
   if_exists = "overwrite_terragrunt"
@@ -40,6 +49,9 @@ generate "k8s_providers" {
 
 inputs = {
   istio_version               = values.istio_version
+  mesh_mode                   = values.mesh_mode
+  enable_spire                = values.enable_spire
+  trust_domain                = dependency.spire.outputs.trust_domain
   namespace                   = values.namespace
   platform                    = values.platform
   domain                      = values.domain

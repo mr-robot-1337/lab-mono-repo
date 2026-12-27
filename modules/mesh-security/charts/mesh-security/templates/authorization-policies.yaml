@@ -1,0 +1,147 @@
+# -----------------------------------------------------------------------------
+# demo-app: Explicit SPIFFE-principal zero-trust graph
+# -----------------------------------------------------------------------------
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-demo-app-productpage
+  namespace: {{ .Values.demoAppNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app: productpage
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.istioNamespace }}/sa/{{ .Values.gatewayServiceAccount }}"
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.demoAppNamespace }}/sa/default"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-demo-app-details
+  namespace: {{ .Values.demoAppNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app: details
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.demoAppNamespace }}/sa/bookinfo-productpage"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-demo-app-reviews
+  namespace: {{ .Values.demoAppNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app: reviews
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.demoAppNamespace }}/sa/bookinfo-productpage"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-demo-app-ratings
+  namespace: {{ .Values.demoAppNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app: ratings
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.demoAppNamespace }}/sa/bookinfo-reviews"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-prometheus-scrape-demo-app
+  namespace: {{ .Values.demoAppNamespace }}
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.observabilityNamespace }}/sa/kube-prometheus-stack-prometheus"
+      to:
+        - operation:
+            ports: ["15020", "15090"]
+---
+# -----------------------------------------------------------------------------
+# headlamp: Only Istio Ingress Gateway (+ Prometheus metrics) may reach Headlamp
+# -----------------------------------------------------------------------------
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-headlamp
+  namespace: {{ .Values.headlampNamespace }}
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.istioNamespace }}/sa/{{ .Values.gatewayServiceAccount }}"
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.observabilityNamespace }}/sa/kube-prometheus-stack-prometheus"
+---
+# -----------------------------------------------------------------------------
+# argocd: Ingress -> argocd-server, internal argocd namespace SAs, Prometheus
+# -----------------------------------------------------------------------------
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-argocd
+  namespace: {{ .Values.argocdNamespace }}
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.istioNamespace }}/sa/{{ .Values.gatewayServiceAccount }}"
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.observabilityNamespace }}/sa/kube-prometheus-stack-prometheus"
+    - from:
+        - source:
+            namespaces:
+              - "{{ .Values.argocdNamespace }}"
+---
+# -----------------------------------------------------------------------------
+# observability: Ingress -> Grafana, Kiali/Istio -> Prom/Tempo, Mesh -> Tempo OTLP
+# -----------------------------------------------------------------------------
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-observability
+  namespace: {{ .Values.observabilityNamespace }}
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            namespaces:
+              - "{{ .Values.observabilityNamespace }}"
+              - "{{ .Values.istioNamespace }}"
+    - from:
+        - source:
+            namespaces:
+              - "{{ .Values.demoAppNamespace }}"
+              - "{{ .Values.headlampNamespace }}"
+              - "{{ .Values.argocdNamespace }}"
+      to:
+        - operation:
+            ports: ["4317", "4318"]

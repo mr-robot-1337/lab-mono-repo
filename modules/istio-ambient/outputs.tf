@@ -22,3 +22,13 @@ output "domain" {
   description = "Base domain served by the Ingress Gateway."
   value       = var.domain
 }
+
+output "trust_domain" {
+  description = "SPIFFE trust domain configured for the Istio mesh."
+  value       = var.trust_domain
+}
+
+output "mesh_mode" {
+  description = "Active Istio data plane mode (ambient or sidecar)."
+  value       = var.mesh_mode
+}

@@ -16,6 +16,17 @@ variable "gateway_name" {
   default     = "istio-ingress"
 }
 
+variable "mesh_mode" {
+  description = "Istio data plane mode: 'ambient' or 'sidecar'."
+  type        = string
+  default     = "ambient"
+
+  validation {
+    condition     = contains(["ambient", "sidecar"], var.mesh_mode)
+    error_message = "mesh_mode must be either 'ambient' or 'sidecar'."
+  }
+}
+
 variable "waypoint_name" {
   description = "Name of the Istio Ambient L7 Waypoint Gateway in the app namespace."
   type        = string

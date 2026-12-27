@@ -1,5 +1,25 @@
 locals {
   istio_repo = "oci://ghcr.io/istio/release/charts"
+  is_ambient = var.mesh_mode == "ambient"
+
+  spire_injector_config = var.enable_spire ? {
+    sidecarInjectorWebhook = {
+      defaultTemplates = ["sidecar", "spire"]
+      templates = {
+        spire = <<-EOT
+          metadata:
+            labels:
+              spiffe.io/spire-managed-identity: "true"
+          spec:
+            volumes:
+              - name: workload-socket
+                csi:
+                  driver: "csi.spiffe.io"
+                  readOnly: true
+        EOT
+      }
+    }
+  } : {}
 }
 
 resource "kubernetes_namespace_v1" "istio_system" {
@@ -28,6 +48,7 @@ resource "helm_release" "istio_base" {
 }
 
 resource "helm_release" "istio_cni" {
+  count      = local.is_ambient ? 1 : 0
   name       = "istio-cni"
   repository = local.istio_repo
   chart      = "cni"
@@ -62,35 +83,44 @@ resource "helm_release" "istiod" {
   timeout    = 300
 
   values = [
-    yamlencode({
-      profile = "ambient"
-      global = {
-        platform = var.platform
-      }
-      meshConfig = {
-        accessLogFile     = "/dev/stdout"
-        accessLogEncoding = "JSON"
-        enableTracing     = true
-        defaultConfig = {
-          tracing = {}
+    yamlencode(merge(
+      local.is_ambient ? { profile = "ambient" } : {},
+      local.spire_injector_config,
+      {
+        global = {
+          platform    = var.platform
+          trustDomain = var.trust_domain
         }
-        extensionProviders = [
-          {
-            name = "otel-tracing"
-            opentelemetry = {
-              service = var.tempo_otlp_service
-              port    = var.tempo_otlp_port
-            }
+        meshConfig = {
+          trustDomain       = var.trust_domain
+          accessLogFile     = "/dev/stdout"
+          accessLogEncoding = "JSON"
+          enableTracing     = true
+          defaultConfig = {
+            tracing = {}
           }
-        ]
+          extensionProviders = [
+            {
+              name = "otel-tracing"
+              opentelemetry = {
+                service = var.tempo_otlp_service
+                port    = var.tempo_otlp_port
+              }
+            }
+          ]
+        }
       }
-    })
+    ))
   ]
 
-  depends_on = [helm_release.istio_cni]
+  depends_on = [
+    helm_release.istio_base,
+    helm_release.istio_cni,
+  ]
 }
 
 resource "helm_release" "ztunnel" {
+  count      = local.is_ambient ? 1 : 0
   name       = "ztunnel"
   repository = local.istio_repo
   chart      = "ztunnel"
@@ -123,8 +153,13 @@ resource "helm_release" "ingress_gateway" {
       gatewayName               = var.gateway_name
       domain                    = var.domain
       tracingSamplingPercentage = var.tracing_sampling_percentage
+      enableSpire               = var.enable_spire
+      chartHash                 = sha1(join("", [for f in fileset("${path.module}/charts/istio-ingress-gateway", "**") : filesha1("${path.module}/charts/istio-ingress-gateway/${f}")]))
     })
   ]
 
-  depends_on = [helm_release.ztunnel]
+  depends_on = [
+    helm_release.istiod,
+    helm_release.ztunnel,
+  ]
 }

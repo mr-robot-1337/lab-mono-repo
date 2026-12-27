@@ -1,0 +1,8 @@
+istioNamespace: istio-system
+trustDomain: lab.local
+mtlsMode: STRICT
+gatewayServiceAccount: istio-ingress-istio
+observabilityNamespace: observability
+headlampNamespace: headlamp
+argocdNamespace: argocd
+demoAppNamespace: demo-app

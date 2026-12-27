@@ -1,3 +1,4 @@
+{{- if .Values.enableWaypoint }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -11,3 +12,4 @@ spec:
     - name: mesh
       port: 15008
       protocol: HBONE
+{{- end }}
