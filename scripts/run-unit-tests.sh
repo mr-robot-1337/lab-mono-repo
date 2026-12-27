@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 log() { printf "\n==> %s\n" "$*"; }
@@ -63,4 +63,7 @@ log "5. Validating Terragrunt HCL formatting and running stack-wide validate"
   terragrunt stack run validate --non-interactive
 )
 
-log "All unit tests and static validations PASSED!"
+log "6. Running Betterleaks password & secret scan"
+bash "${ROOT_DIR}/scripts/scan-secrets.sh"
+
+log "All unit tests, secret scans, and static validations PASSED!"

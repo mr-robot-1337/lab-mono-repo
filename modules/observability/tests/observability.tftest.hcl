@@ -5,12 +5,11 @@ run "provisions_full_lgtm_stack_and_datasources" {
   command = plan
 
   variables {
-    namespace              = "observability"
-    istio_namespace        = "istio-system"
-    gateway_name           = "istio-ingress"
-    domain                 = "lab.localhost"
-    http_port              = 8080
-    grafana_admin_password = "test-password"
+    namespace       = "observability"
+    istio_namespace = "istio-system"
+    gateway_name    = "istio-ingress"
+    domain          = "lab.localhost"
+    http_port       = 8080
   }
 
   assert {

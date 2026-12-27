@@ -54,10 +54,9 @@ unit "observability" {
   path   = "30-observability"
 
   values = {
-    cluster_path           = "../00-cluster"
-    istio_path             = "../20-istio-ambient"
-    namespace              = "observability"
-    grafana_admin_password = "lab-admin"
+    cluster_path = "../00-cluster"
+    istio_path   = "../20-istio-ambient"
+    namespace    = "observability"
   }
 }
 

@@ -96,74 +96,75 @@ resource "helm_release" "kube_prometheus_stack" {
           }
         }
       }
-      grafana = {
-        adminPassword = var.grafana_admin_password
-        "grafana.ini" = {
-          server = {
-            root_url = "http://${local.grafana_host}:${var.http_port}"
+      grafana = merge(
+        var.grafana_admin_password != null ? { adminPassword = var.grafana_admin_password } : {},
+        {
+          "grafana.ini" = {
+            server = {
+              root_url = "http://${local.grafana_host}:${var.http_port}"
+            }
+            security = {
+              allow_embedding = true
+            }
           }
-          security = {
-            allow_embedding = true
+          sidecar = {
+            dashboards = {
+              enabled         = true
+              searchNamespace = "ALL"
+            }
+            datasources = {
+              enabled                  = true
+              defaultDatasourceEnabled = true
+            }
           }
-        }
-        sidecar = {
-          dashboards = {
-            enabled         = true
-            searchNamespace = "ALL"
-          }
-          datasources = {
-            enabled                  = true
-            defaultDatasourceEnabled = true
-          }
-        }
-        additionalDataSources = [
-          {
-            name      = "Loki"
-            type      = "loki"
-            uid       = "loki"
-            access    = "proxy"
-            url       = local.loki_url
-            isDefault = false
-            jsonData = {
-              derivedFields = [
-                {
-                  datasourceUid = "tempo"
-                  matcherRegex  = "\"trace_id\":\"(\\w+)\""
-                  name          = "TraceID"
-                  url           = "$${__value.raw}"
+          additionalDataSources = [
+            {
+              name      = "Loki"
+              type      = "loki"
+              uid       = "loki"
+              access    = "proxy"
+              url       = local.loki_url
+              isDefault = false
+              jsonData = {
+                derivedFields = [
+                  {
+                    datasourceUid = "tempo"
+                    matcherRegex  = "\"trace_id\":\"(\\w+)\""
+                    name          = "TraceID"
+                    url           = "$${__value.raw}"
+                  }
+                ]
+              }
+            },
+            {
+              name      = "Tempo"
+              type      = "tempo"
+              uid       = "tempo"
+              access    = "proxy"
+              url       = local.tempo_url
+              isDefault = false
+              jsonData = {
+                httpMethod = "GET"
+                tracesToLogsV2 = {
+                  datasourceUid      = "loki"
+                  spanStartTimeShift = "-5m"
+                  spanEndTimeShift   = "5m"
+                  filterByTraceID    = true
+                  filterBySpanID     = false
                 }
-              ]
-            }
-          },
-          {
-            name      = "Tempo"
-            type      = "tempo"
-            uid       = "tempo"
-            access    = "proxy"
-            url       = local.tempo_url
-            isDefault = false
-            jsonData = {
-              httpMethod = "GET"
-              tracesToLogsV2 = {
-                datasourceUid      = "loki"
-                spanStartTimeShift = "-5m"
-                spanEndTimeShift   = "5m"
-                filterByTraceID    = true
-                filterBySpanID     = false
-              }
-              serviceMap = {
-                datasourceUid = "prometheus"
-              }
-              nodeGraph = {
-                enabled = true
-              }
-              lokiSearch = {
-                datasourceUid = "loki"
+                serviceMap = {
+                  datasourceUid = "prometheus"
+                }
+                nodeGraph = {
+                  enabled = true
+                }
+                lokiSearch = {
+                  datasourceUid = "loki"
+                }
               }
             }
-          }
-        ]
-      }
+          ]
+      })
     })
   ]
 }

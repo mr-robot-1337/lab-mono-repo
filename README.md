@@ -33,11 +33,17 @@ flowchart LR
 
 ```text
 lab-mono-repo/
-├── Makefile                        # bootstrap, test, plan, up, verify, status, urls, down, clean
+├── Makefile                        # bootstrap, lock, hooks, secrets, test, plan, up, verify, status, urls, down
+├── mise.toml                       # Pinned CLI versions (k3d, kubectl, helm, terraform, terragrunt, istioctl, betterleaks)
+├── mise.lock                       # SHA-256 checksums, URLs, and provenance for linux-x64 & linux-arm64
+├── .betterleaks.toml               # Betterleaks secret & hardcoded-password detection rules
+├── .githooks/
+│   └── pre-commit                  # Blocks commits containing passwords, tokens, or API keys
 ├── docs/screenshots/               # Live screenshots of every component running
 ├── scripts/
-│   ├── install-tools.sh            # Installs k3d, kubectl, helm, terraform, terragrunt, istioctl
-│   ├── run-unit-tests.sh           # Runs terraform test, helm lint/template, terragrunt stack validate
+│   ├── install-tools.sh            # Fallback standalone CLI installer
+│   ├── scan-secrets.sh             # Runs betterleaks config check, fs/git scans, and negative self-test
+│   ├── run-unit-tests.sh           # Runs terraform test, helm lint/template, stack validate, betterleaks
 │   └── verify-lab.sh               # Live end-to-end cluster, HBONE, HTTP, and LGTM checks
 ├── modules/                        # Reusable Terraform modules + native tests/*.tftest.hcl
 │   ├── k3d-cluster/
@@ -238,27 +244,57 @@ docker info --format 'Version={{.ServerVersion}}'
 
 ---
 
-### Step 3: Install Lab CLI Tools (`k3d`, `kubectl`, `helm`, `terraform`, `terragrunt`, `istioctl`)
+### Step 3: Install Pinned CLI Tools via `mise` & Enable Secret Scanning (`betterleaks`)
 
-#### Recommended: One-Command Installer (Works on Any Linux Distro, No `sudo` Required)
+All CLI tool versions (`k3d`, `kubectl`, `helm`, `terraform`, `terragrunt`, `istioctl`, and `betterleaks`) are pinned in [`mise.toml`](mise.toml) with SHA-256 checksums locked in [`mise.lock`](mise.lock) (`linux-x64` & `linux-arm64`) so every machine verifies identical binaries.
 
-`scripts/install-tools.sh` installs all 6 CLIs directly into `~/.local/bin` (supports pinning any version via environment variables like `TERRAFORM_VERSION`, `TERRAGRUNT_VERSION`, `ISTIO_VERSION`):
+#### Recommended: One-Command Bootstrap (Installs `mise`, Checksum-Verified CLIs, and Git Hooks)
 
 ```bash
 cd /home/andy/lab-mono-repo
 make bootstrap
 ```
 
-Add `~/.local/bin` and `DOCKER_HOST` to your shell profile (`~/.bashrc` or `~/.zshrc`):
+Or run `mise` directly without `make`:
 
 ```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
-echo 'export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"' >> ~/.bashrc
-source ~/.bashrc
+curl -fsSL https://mise.run | sh
+~/.local/bin/mise trust
+~/.local/bin/mise install --locked
 ```
 
+*(Whenever you update tool versions in `mise.toml`, run `make lock` to refresh SHA-256 hashes in `mise.lock`.)*
+
+Activate `mise` and set `DOCKER_HOST` in your shell profile:
+
+```bash
+# bash (~/.bashrc)
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc
+echo 'export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"' >> ~/.bashrc
+source ~/.bashrc
+
+# zsh (~/.zshrc):  eval "$(~/.local/bin/mise activate zsh)"
+# fish (~/.config/fish/config.fish):  ~/.local/bin/mise activate fish | source
+
+# Verify pinned versions managed by mise
+mise ls
+mise doctor
+```
+
+#### Secret & Password Leak Prevention (`betterleaks`)
+
+`make bootstrap` (or `make hooks`) configures Git (`core.hooksPath=.githooks`) so **every `git commit` automatically scans staged files** with `betterleaks` using [`.betterleaks.toml`](.betterleaks.toml) (507 rules including a custom `hardcoded-password-assignment` rule):
+
+```bash
+# Run Betterleaks manually (config check + working tree + git history + negative leak self-test)
+make secrets
+```
+
+No credentials are hardcoded in the repository—Grafana, Argo CD, and Headlamp fetch or generate secrets dynamically from Kubernetes (`make grafana-password`, `make argocd-password`, `make headlamp-token`).
+
 <details>
-<summary><strong>Manual Per-Tool CLI Commands (If You Prefer Installing Individually)</strong></summary>
+<summary><strong>Fallback: Manual Per-Tool CLI Commands (Without mise)</strong></summary>
 
 ```bash
 mkdir -p "$HOME/.local/bin"
@@ -288,6 +324,10 @@ chmod +x "$HOME/.local/bin/terragrunt"
 # istioctl
 ISTIO_VER="$(curl -fsSL https://api.github.com/repos/istio/istio/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
 curl -fsSL "https://github.com/istio/istio/releases/download/${ISTIO_VER}/istioctl-${ISTIO_VER}-linux-amd64.tar.gz" | tar -xz -C "$HOME/.local/bin"
+
+# betterleaks
+BL_VER="$(curl -fsSL https://api.github.com/repos/betterleaks/betterleaks/releases/latest | sed -n 's/.*"tag_name": *"v\?\([^"]*\)".*/\1/p' | head -n 1)"
+curl -fsSL "https://github.com/betterleaks/betterleaks/releases/download/v${BL_VER}/betterleaks_${BL_VER}_linux_x64.tar.gz" | tar -xz -C "$HOME/.local/bin" betterleaks
 ```
 
 </details>
@@ -297,7 +337,7 @@ curl -fsSL "https://github.com/istio/istio/releases/download/${ISTIO_VER}/istioc
 ## Quickstart & Day-to-Day Commands
 
 ```bash
-# 1. Run all unit tests (terraform test w/ mock providers, helm lint/template, terragrunt stack generate & validate)
+# 1. Run all unit tests (terraform test, helm lint/template, terragrunt stack validate, betterleaks scan)
 make test
 
 # 2. Deploy the complete 8-unit Terragrunt stack
@@ -306,9 +346,10 @@ make up
 # 3. Verify nodes, Istio Ambient HBONE mTLS, Waypoint, HTTP routes, and live Prometheus/Loki/Tempo data
 make verify
 
-# 4. Inspect cluster resources, local URLs, Headlamp token, and Argo CD password
+# 4. Inspect cluster resources, local URLs, and retrieve lab credentials from Kubernetes Secrets
 make status
 make urls
+make grafana-password
 make headlamp-token
 make argocd-password
 
@@ -325,7 +366,7 @@ make down-graceful
 
 | Service | URL | Credentials |
 | :--- | :--- | :--- |
-| **Grafana** (Metrics, Logs, Traces, Istio Dashboards) | `http://grafana.lab.localhost:8080` | `admin` / `lab-admin` |
+| **Grafana** (Metrics, Logs, Traces, Istio Dashboards) | `http://grafana.lab.localhost:8080` | `admin` / `make grafana-password` |
 | **Kiali** (Ambient Service Mesh Graph) | `http://kiali.lab.localhost:8080` | Anonymous (lab mode) |
 | **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | Token via `make headlamp-token` |
 | **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `admin` / `make argocd-password` |

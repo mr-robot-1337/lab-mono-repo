@@ -1,5 +1,5 @@
 SHELL := /usr/bin/env bash
-export PATH := $(HOME)/.local/bin:$(PATH)
+export PATH := $(HOME)/.local/share/mise/shims:$(HOME)/.local/bin:$(PATH)
 ifeq ($(DOCKER_HOST),)
   ifneq ($(wildcard /run/user/$(shell id -u)/docker.sock),)
     export DOCKER_HOST := unix:///run/user/$(shell id -u)/docker.sock
@@ -9,13 +9,29 @@ endif
 STACK_DIR := live/local
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 
-.PHONY: help bootstrap stack-generate test fmt up plan down down-graceful clean status verify urls headlamp-token argocd-password
+.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls grafana-password headlamp-token argocd-password
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-bootstrap: ## Install pinned lab CLI tools into ~/.local/bin
-	@bash scripts/install-tools.sh
+bootstrap: ## Install mise (if needed), install all checksum-verified tools from mise.lock, and enable git secret-scanning hooks
+	@if ! command -v mise >/dev/null 2>&1; then \
+		curl -fsSL https://mise.run | sh; \
+	fi
+	@mise trust
+	@mise install --locked
+	@$(MAKE) hooks
+
+lock: ## Refresh mise.lock SHA-256 checksums for linux-x64 and linux-arm64
+	@mise lock --platform linux-x64,linux-arm64
+
+hooks: ## Configure Git to use repository pre-commit hooks (.githooks/pre-commit with betterleaks)
+	@chmod +x .githooks/pre-commit
+	@git config core.hooksPath .githooks
+	@echo "Git hooks enabled (core.hooksPath=.githooks)."
+
+secrets: ## Run Betterleaks password & secret scan + detection self-test
+	@bash scripts/scan-secrets.sh
 
 fmt: ## Format Terraform and Terragrunt HCL files
 	@terraform fmt -recursive modules/
@@ -59,11 +75,14 @@ verify: ## Run end-to-end verification against the live lab cluster
 	@KUBECONFIG=$(KUBECONFIG_PATH) bash scripts/verify-lab.sh
 
 urls: ## Print local lab access URLs
-	@echo "Grafana:  http://grafana.lab.localhost:8080  (admin / lab-admin)"
+	@echo "Grafana:  http://grafana.lab.localhost:8080  (admin / run 'make grafana-password')"
 	@echo "Kiali:    http://kiali.lab.localhost:8080"
 	@echo "Headlamp: http://headlamp.lab.localhost:8080 (run 'make headlamp-token' for login token)"
 	@echo "Argo CD:  http://argocd.lab.localhost:8080   (admin / run 'make argocd-password')"
 	@echo "Demo App: http://app.lab.localhost:8080/productpage"
+
+grafana-password: ## Print the Grafana admin password from Kubernetes Secret
+	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl -n observability get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo ""
 
 headlamp-token: ## Generate a 24h bearer token for Headlamp UI login
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl create token headlamp-admin -n headlamp --duration=24h

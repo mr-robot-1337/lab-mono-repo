@@ -1,0 +1,31 @@
+title = "lab-mono-repo Betterleaks Configuration"
+
+# Ignore git internals, generated/local-only state directories, and binary screenshots
+prefilter = '''
+matchesAny(attributes["path"], [
+  `(?:^|/)\.git(?:/.*)?$`,
+  `(?:^|/)\.tfstate(?:/.*)?$`,
+  `(?:^|/)\.state(?:/.*)?$`,
+  `(?:^|/)\.terragrunt-stack(?:/.*)?$`,
+  `(?:^|/)\.terragrunt-cache(?:/.*)?$`,
+  `(?:^|/)\.terraform(?:/.*)?$`,
+  `(?:^|/)docs/screenshots(?:/.*)?$`,
+  `(?:^|/)\.betterleaks\.toml$`
+])
+'''
+
+# Baseline only the initial pushed commit (before Grafana password was refactored to a Kubernetes Secret)
+filter = '''
+("git.sha" in attributes) && attributes["git.sha"] == "7478149b42d338f54edeacb931f1b8a83f78997a"
+'''
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "hardcoded-password-assignment"
+description = "Detected a hardcoded password assignment in Terraform, YAML, env, or script files."
+regex = '''(?i)(?:password|passwd|pwd|admin_password|adminPassword)\s*[:=]\s*["']([^"'\s${}]{6,})["']'''
+valueGroup = 1
+keywords = ["password", "passwd", "pwd", "admin_password", "adminpassword"]
+confidence = "high"

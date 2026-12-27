@@ -52,7 +52,9 @@ check_http "Headlamp UI"       "http://headlamp.lab.localhost:8080/"
 check_http "Argo CD UI"        "http://argocd.lab.localhost:8080/healthz"
 
 log "5. Verifying Grafana datasources (Prometheus, Loki, Tempo) & Istio dashboard"
-curl -fsS -u admin:lab-admin http://grafana.lab.localhost:8080/api/datasources \
+GRAFANA_PASS="$(kubectl -n observability get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
+
+curl -fsS --user "admin:${GRAFANA_PASS}" http://grafana.lab.localhost:8080/api/datasources \
   | python3 -c '
 import json, sys
 ds = {d["uid"]: d["type"] for d in json.load(sys.stdin)}
@@ -61,7 +63,7 @@ for req in ("prometheus", "loki", "tempo"):
     assert req in ds, f"Missing datasource {req}"
 '
 
-curl -fsS -u admin:lab-admin http://grafana.lab.localhost:8080/api/dashboards/uid/istio-ambient-lab \
+curl -fsS --user "admin:${GRAFANA_PASS}" http://grafana.lab.localhost:8080/api/dashboards/uid/istio-ambient-lab \
   | python3 -c 'import json, sys; d=json.load(sys.stdin); print("  Dashboard loaded:", d["dashboard"]["title"])'
 
 log "6. Generating sample requests and verifying live Prometheus, Loki & Tempo telemetry via Grafana"
@@ -71,23 +73,23 @@ done
 sleep 5
 
 echo "  -> Prometheus (Istio L7/L4 metrics):"
-curl -fsS -u admin:lab-admin \
+curl -fsS --user "admin:${GRAFANA_PASS}" \
   --get --data-urlencode 'query=count(istio_requests_total) or vector(0)' \
   http://grafana.lab.localhost:8080/api/datasources/proxy/uid/prometheus/api/v1/query \
   | python3 -c 'import json, sys; r=json.load(sys.stdin); print("     istio_requests_total series:", r["data"]["result"][0]["value"][1])'
 
-curl -fsS -u admin:lab-admin \
+curl -fsS --user "admin:${GRAFANA_PASS}" \
   --get --data-urlencode 'query=count(istio_tcp_connections_opened_total) or vector(0)' \
   http://grafana.lab.localhost:8080/api/datasources/proxy/uid/prometheus/api/v1/query \
   | python3 -c 'import json, sys; r=json.load(sys.stdin); print("     istio_tcp_connections_opened_total series:", r["data"]["result"][0]["value"][1])'
 
 echo "  -> Loki (log labels):"
-curl -fsS -u admin:lab-admin \
+curl -fsS --user "admin:${GRAFANA_PASS}" \
   http://grafana.lab.localhost:8080/api/datasources/proxy/uid/loki/loki/api/v1/labels \
   | python3 -c 'import json, sys; r=json.load(sys.stdin); print("     labels:", r.get("data", []))'
 
 echo "  -> Tempo (recent traces):"
-curl -fsS -u admin:lab-admin \
+curl -fsS --user "admin:${GRAFANA_PASS}" \
   'http://grafana.lab.localhost:8080/api/datasources/proxy/uid/tempo/api/search?limit=5' \
   | python3 -c 'import json, sys; r=json.load(sys.stdin); traces=r.get("traces", []); print(f"     traces found: {len(traces)}", [t.get("rootServiceName") for t in traces])'
 

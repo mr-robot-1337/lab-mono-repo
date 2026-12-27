@@ -29,9 +29,9 @@ variable "http_port" {
 }
 
 variable "grafana_admin_password" {
-  description = "Admin password for Grafana in the local lab."
+  description = "Optional admin password for Grafana (null = Helm chart auto-generates a random Secret)."
   type        = string
-  default     = "lab-admin"
+  default     = null
   sensitive   = true
 }
 
