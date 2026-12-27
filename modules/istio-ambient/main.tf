@@ -42,6 +42,10 @@ resource "helm_release" "istio_cni" {
       global = {
         platform = var.platform
       }
+      cni = {
+        cniBinDir  = var.cni_bin_dir
+        cniConfDir = var.cni_conf_dir
+      }
     })
   ]
 

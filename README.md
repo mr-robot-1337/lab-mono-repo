@@ -36,6 +36,7 @@ lab-mono-repo/
 ├── Makefile                        # bootstrap, lock, hooks, secrets, test, plan, up, verify, status, urls, down
 ├── mise.toml                       # Pinned CLI versions (k3d, kubectl, helm, terraform, terragrunt, istioctl, betterleaks)
 ├── mise.lock                       # SHA-256 checksums, URLs, and provenance for linux-x64 & linux-arm64
+├── renovate.json                   # Automated PRs for mise, Terraform providers, Helm charts, K3s, Istio & image digests
 ├── .betterleaks.toml               # Betterleaks secret & hardcoded-password detection rules
 ├── .githooks/
 │   └── pre-commit                  # Blocks commits containing passwords, tokens, or API keys

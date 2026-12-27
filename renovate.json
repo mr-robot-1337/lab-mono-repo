@@ -1,0 +1,105 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Automated dependency, digest, and version-pin updates for the K3s + Istio Ambient + Grafana LGTM Terragrunt monorepo",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests"
+  ],
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 4,
+  "labels": ["dependencies"],
+  "ignorePaths": [
+    "**/.terragrunt-stack/**",
+    "**/.terragrunt-cache/**",
+    "**/.terraform/**",
+    ".tfstate/**",
+    ".state/**"
+  ],
+  "mise": {
+    "enabled": true
+  },
+  "terraform": {
+    "enabled": true
+  },
+  "terragrunt": {
+    "enabled": true
+  },
+  "helm-values": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track k3s_image in Terragrunt stack and Terraform module defaults",
+      "managerFilePatterns": [
+        "/^live/.+\\.hcl$/",
+        "/^modules/k3d-cluster/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "k3s_image\\s*=\\s*\"(?<depName>[^:@\"]+):(?<currentValue>[^@\"]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Track Kubernetes Gateway API CRD version in Terragrunt stack and Terraform defaults",
+      "managerFilePatterns": [
+        "/^live/.+\\.hcl$/",
+        "/^modules/gateway-api-crds/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "gateway_api_version\\s*=\\s*\"(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\""
+      ],
+      "depNameTemplate": "kubernetes-sigs/gateway-api",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Track Istio version in Terragrunt stack and Terraform defaults",
+      "managerFilePatterns": [
+        "/^live/.+\\.hcl$/",
+        "/^modules/istio-ambient/variables\\.tf$/"
+      ],
+      "matchStrings": [
+        "istio_version\\s*=\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""
+      ],
+      "depNameTemplate": "istio/istio",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Track container images inside local Helm chart templates",
+      "managerFilePatterns": [
+        "/^modules/.+/charts/.+/templates/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "image:\\s*(?<depName>[a-z0-9./-]+):(?<currentValue>[0-9A-Za-z._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Group mise CLI toolchain updates",
+      "matchManagers": ["mise"],
+      "groupName": "mise CLI tools"
+    },
+    {
+      "description": "Group Terraform provider updates",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["required_provider"],
+      "groupName": "Terraform providers"
+    },
+    {
+      "description": "Group Helm chart updates",
+      "matchDatasources": ["helm"],
+      "groupName": "Helm charts"
+    },
+    {
+      "description": "Pin container image digests for K3s and demo workloads",
+      "matchDatasources": ["docker"],
+      "pinDigests": true
+    }
+  ]
+}

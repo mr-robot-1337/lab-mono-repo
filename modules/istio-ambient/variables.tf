@@ -21,6 +21,18 @@ variable "platform" {
   }
 }
 
+variable "cni_bin_dir" {
+  description = "Host CNI binary directory (K3s v1.32+ uses /var/lib/rancher/k3s/data/cni)."
+  type        = string
+  default     = "/var/lib/rancher/k3s/data/cni"
+}
+
+variable "cni_conf_dir" {
+  description = "Host CNI configuration directory for K3s/k3d."
+  type        = string
+  default     = "/var/lib/rancher/k3s/agent/etc/cni/net.d"
+}
+
 variable "domain" {
   description = "Base domain served by the shared Istio Ingress Gateway."
   type        = string

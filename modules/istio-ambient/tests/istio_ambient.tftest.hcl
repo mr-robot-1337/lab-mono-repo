@@ -31,8 +31,8 @@ run "configures_ambient_mode_and_k3d_platform" {
   }
 
   assert {
-    condition     = strcontains(helm_release.istio_cni.values[0], "k3d") && strcontains(helm_release.ztunnel.values[0], "k3d")
-    error_message = "istio-cni and ztunnel must set global.platform=k3d."
+    condition     = strcontains(helm_release.istio_cni.values[0], "k3d") && strcontains(helm_release.ztunnel.values[0], "k3d") && strcontains(helm_release.istio_cni.values[0], "/var/lib/rancher/k3s/data/cni")
+    error_message = "istio-cni and ztunnel must set global.platform=k3d and K3s v1.32+ cniBinDir (/var/lib/rancher/k3s/data/cni)."
   }
 
   assert {

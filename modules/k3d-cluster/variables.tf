@@ -12,7 +12,7 @@ variable "cluster_name" {
 variable "k3s_image" {
   description = "Container image for k3s nodes."
   type        = string
-  default     = "rancher/k3s:v1.31.6-k3s1"
+  default     = "rancher/k3s:v1.37.4-k3s1"
 }
 
 variable "servers" {

@@ -10,7 +10,7 @@ unit "cluster" {
 
   values = {
     cluster_name    = local.cluster_name
-    k3s_image       = "rancher/k3s:v1.31.6-k3s1"
+    k3s_image       = "rancher/k3s:v1.37.4-k3s1"
     servers         = 1
     agents          = 2
     http_port       = 8080
