@@ -35,7 +35,7 @@ for mod in \
   echo "  -> testing modules/${mod}"
   (
     cd "${ROOT_DIR}/modules/${mod}"
-    terraform init -backend=false -input=false >/dev/null
+    terraform init -backend=false -input=false -upgrade >/dev/null
     terraform validate
     terraform test
   )
@@ -60,6 +60,7 @@ log "5. Validating Terragrunt HCL formatting and running stack-wide validate"
 (
   cd "${ROOT_DIR}/live/local"
   terragrunt hcl fmt --check
+  terragrunt stack run --non-interactive -- init -upgrade
   terragrunt stack run validate --non-interactive
 )
 
