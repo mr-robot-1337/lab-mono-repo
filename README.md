@@ -7,15 +7,15 @@ A zero-cloud-cost, production-structured local Kubernetes service-mesh and obser
 ## Architecture & Monorepo Stack
 
 ```mermaid
-flowchart LR
-    U0["00-cluster<br/>(k3d / k3s: 1 server + 2 agents)"] --> U1["10-gateway-api<br/>(Gateway API v1.7.1 CRDs)"]
-    U1 --> U2["20-istio-ambient<br/>(base, cni, istiod, ztunnel, Gateway)"]
-    U2 --> U3["30-observability<br/>(Prometheus, Grafana, Loki, Alloy, Tempo)"]
-    U3 --> U4["40-kiali<br/>(Kiali Topology UI)"]
-    U2 --> U45["45-headlamp<br/>(Headlamp Kubernetes UI)"]
-    U3 --> U46["46-argocd<br/>(Argo CD GitOps)"]
-    U2 --> U5["50-demo-app<br/>(Ambient NS, Waypoint, Bookinfo)"]
-    U3 -. "Metrics / Logs / Traces" .- U5
+flowchart TD
+    U0["00-cluster (k3d / k3s: 1 server + 2 agents)"] --> U1["10-gateway-api (Gateway API v1.7.1 CRDs)"]
+    U1 --> U2["20-istio-ambient (base, cni, istiod, ztunnel, Gateway)"]
+    U2 --> U3["30-observability (Prometheus, Grafana, Loki, Alloy, Tempo)"]
+    U2 --> U45["45-headlamp (Headlamp Kubernetes UI)"]
+    U2 --> U5["50-demo-app (Ambient NS, Waypoint, Bookinfo)"]
+    U3 --> U4["40-kiali (Kiali Topology UI)"]
+    U3 --> U46["46-argocd (Argo CD GitOps)"]
+    U3 -.->|"Metrics / Logs / Traces"| U5
 ```
 
 | Layer | Terragrunt Unit | Terraform Module | Key Components |
