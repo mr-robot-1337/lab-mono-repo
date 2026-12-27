@@ -303,8 +303,11 @@ make status
 make urls
 make headlamp-token
 
-# 5. Cleanly destroy the full stack
+# 5. Fast local teardown (~3s: deletes k3d cluster + local state)
 make down
+
+#    Or run full reverse-DAG Terragrunt destroy across all 7 units:
+make down-graceful
 ```
 
 ### Local Access URLs

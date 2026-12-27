@@ -19,8 +19,8 @@ run "provisions_full_lgtm_stack_and_datasources" {
   }
 
   assert {
-    condition     = helm_release.kube_prometheus_stack.chart == "kube-prometheus-stack"
-    error_message = "Expected kube-prometheus-stack Helm release."
+    condition     = helm_release.kube_prometheus_stack.chart == "kube-prometheus-stack" && helm_release.kube_prometheus_stack.disable_webhooks == true
+    error_message = "Expected kube-prometheus-stack Helm release with disable_webhooks enabled for fast, reliable teardown."
   }
 
   assert {

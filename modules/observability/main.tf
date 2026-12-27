@@ -53,16 +53,25 @@ resource "kubernetes_namespace_v1" "observability" {
 }
 
 resource "helm_release" "kube_prometheus_stack" {
-  name       = "kube-prometheus-stack"
-  repository = local.prometheus_repo
-  chart      = "kube-prometheus-stack"
-  version    = var.kube_prometheus_stack_version
-  namespace  = kubernetes_namespace_v1.observability.metadata[0].name
-  wait       = true
-  timeout    = 600
+  name             = "kube-prometheus-stack"
+  repository       = local.prometheus_repo
+  chart            = "kube-prometheus-stack"
+  version          = var.kube_prometheus_stack_version
+  namespace        = kubernetes_namespace_v1.observability.metadata[0].name
+  wait             = true
+  timeout          = 300
+  disable_webhooks = true
 
   values = [
     yamlencode({
+      prometheusOperator = {
+        tls = {
+          enabled = false
+        }
+        admissionWebhooks = {
+          enabled = false
+        }
+      }
       prometheus = {
         prometheusSpec = {
           retention                               = "2d"

@@ -9,7 +9,7 @@ endif
 STACK_DIR := live/local
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 
-.PHONY: help bootstrap stack-generate test fmt up plan down clean status verify urls headlamp-token
+.PHONY: help bootstrap stack-generate test fmt up plan down down-graceful clean status verify urls headlamp-token
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -33,7 +33,15 @@ plan: stack-generate ## Run Terragrunt stack plan across all units
 up: stack-generate ## Deploy the full k3s + Istio Ambient + Grafana LGTM + Kiali stack
 	@cd $(STACK_DIR) && terragrunt stack run apply --non-interactive
 
-down: stack-generate ## Destroy the full stack cleanly
+down: ## Fast local teardown (~3s): delete the k3d cluster and reset local Terraform state
+	@if k3d cluster list --no-headers 2>/dev/null | awk '{print $$1}' | grep -qx "local"; then \
+		k3d cluster delete local; \
+	else \
+		echo "k3d cluster 'local' not running."; \
+	fi
+	@rm -rf .state .tfstate
+
+down-graceful: stack-generate ## Full reverse-DAG Terragrunt destroy across all units (slower; tests Terraform destroy paths)
 	@cd $(STACK_DIR) && terragrunt stack run destroy --non-interactive
 
 clean: ## Remove generated Terragrunt stack cache and local state
