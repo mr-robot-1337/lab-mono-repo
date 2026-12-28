@@ -1,6 +1,6 @@
 enableDemoVm: true
 demoVmName: demo-cirros
-demoVmImage: quay.io/kubevirt/cirros-container-disk-demo:v1.10.0
+demoVmImage: quay.io/kubevirt/cirros-container-disk-demo:v1.10.0@sha256:990e5cc9dce936711ef798f8c8009fccb1fb609c36c92a3173bb792ce334d1da
 enableUi: true
 uiNodePort: 30080
 chartHash: ""
