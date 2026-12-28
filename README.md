@@ -131,6 +131,26 @@ Bookinfo served through the shared Kubernetes Gateway API `istio-ingress` Gatewa
 
 ![Bookinfo Demo App](docs/screenshots/05-bookinfo-demo-app.png)
 
+### 9. Hybrid KubeVirt Manager UI (`http://kubevirt.lab.localhost:8080`)
+Dedicated 2-node libvirt/QEMU native K3s (`v1.37.4+k3s1`) cluster running **KubeVirt `v1.10.0`** + **CDI `v1.67.0`** with real hardware Nested KVM, proxied through the shared `k3d` Istio Gateway on port `8080`:
+
+![KubeVirt Manager Hybrid KVM UI](docs/screenshots/12-kubevirt-manager-ui.png)
+
+### 10. Grafana — KubeVirt Hybrid KVM Cluster Overview (`http://grafana.lab.localhost:8080`)
+Live `kubevirt_*` telemetry (`6,153` series) scraped by Grafana Alloy on `local-kvm` and remote-written over Istio SPIRE mTLS into `k3d` Prometheus & Grafana, showing running VMIs, ready KVM `virt-handler` nodes, CDI status, VM memory footprint, and CPU usage:
+
+![Grafana KubeVirt Hybrid KVM Dashboard](docs/screenshots/13-grafana-kubevirt-dashboard.png)
+
+### 11. Argo CD — Multi-Cluster GitOps View (`http://argocd.lab.localhost:8080/settings/clusters`)
+Declarative Phase 2 bridge registering the libvirt KVM K3s cluster (`local-kvm` at `https://192.168.124.11:6443`) alongside the local `k3d` `in-cluster` target in Argo CD:
+
+![Argo CD Multi-Cluster KVM View](docs/screenshots/14-argocd-multicluster-kvm.png)
+
+### 12. Hybrid KVM, Nested `/dev/kvm` & Zero-Downtime Live Migration CLI Proof
+Both libvirt VMs (`lab-kvm-node-1` & `lab-kvm-node-2`) reporting hardware `devices.kubevirt.io/kvm=1k`, `kv/kubevirt` `Deployed`, `vms/demo-cirros` `Running` (`LIVE-MIGRATABLE: True`), and multiple `Succeeded` zero-downtime live migrations across nodes:
+
+![Hybrid KubeVirt Nested KVM and Live Migration CLI Proof](docs/screenshots/15-kubevirt-kvm-cli-proof.png)
+
 ---
 
 ## Linux Setup Guide (All Common Distros)

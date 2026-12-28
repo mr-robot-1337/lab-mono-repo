@@ -13,7 +13,7 @@ data:
       "tags": ["kubevirt", "kvm", "hybrid", "vms"],
       "timezone": "browser",
       "schemaVersion": 39,
-      "version": 1,
+      "version": 2,
       "refresh": "15s",
       "panels": [
         {
@@ -24,7 +24,7 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
             {
-              "expr": "sum(kubevirt_vmi_phase_count{phase=\"running\"}) or vector(0)",
+              "expr": "count(kubevirt_vmi_info{phase=\"running\"}) or vector(0)",
               "refId": "A"
             }
           ]
@@ -32,12 +32,12 @@ data:
         {
           "id": 2,
           "type": "stat",
-          "title": "KubeVirt Info Series",
+          "title": "Ready KVM Nodes (virt-handler)",
           "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
             {
-              "expr": "count(kubevirt_info) or vector(0)",
+              "expr": "sum(kubevirt_virt_handler_ready_status) or vector(0)",
               "refId": "A"
             }
           ]
@@ -45,12 +45,12 @@ data:
         {
           "id": 3,
           "type": "stat",
-          "title": "Successful Live Migrations",
+          "title": "CDI Storage Ready",
           "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
             {
-              "expr": "sum(kubevirt_vmi_migrations_in_scheduling_phase + kubevirt_vmi_migrations_in_running_phase) or vector(0)",
+              "expr": "max(kubevirt_cdi_cr_ready) or vector(0)",
               "refId": "A"
             }
           ]
@@ -58,7 +58,7 @@ data:
         {
           "id": 4,
           "type": "stat",
-          "title": "Total KubeVirt Metric Series",
+          "title": "Remote-Written KubeVirt Series",
           "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
@@ -71,14 +71,24 @@ data:
         {
           "id": 5,
           "type": "timeseries",
-          "title": "VMI Phase Count Over Time",
+          "title": "VM Memory Footprint (MiB)",
           "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
           "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decmbytes"
+            }
+          },
           "targets": [
             {
-              "expr": "sum by (phase, node) (kubevirt_vmi_phase_count)",
-              "legendFormat": "{{ "{{phase}} ({{node}})" }}",
+              "expr": "kubevirt_vmi_memory_domain_bytes / 1048576",
+              "legendFormat": "{{ "{{name}} domain ({{node}})" }}",
               "refId": "A"
+            },
+            {
+              "expr": "kubevirt_vmi_memory_available_bytes / 1048576",
+              "legendFormat": "{{ "{{name}} available ({{node}})" }}",
+              "refId": "B"
             }
           ]
         },
@@ -90,8 +100,8 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
             {
-              "expr": "sum by (name, namespace) (rate(kubevirt_vmi_cpu_usage_seconds_total[2m]))",
-              "legendFormat": "{{ "{{namespace}}/{{name}}" }}",
+              "expr": "sum by (name, node) (rate(kubevirt_vmi_cpu_usage_seconds_total[2m]))",
+              "legendFormat": "{{ "{{name}} ({{node}})" }}",
               "refId": "A"
             }
           ]
