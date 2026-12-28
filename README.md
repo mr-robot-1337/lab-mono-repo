@@ -476,6 +476,52 @@ Keep your rootless Docker `k3d` lab (`live/local/`) untouched while running a de
    make kvm-down     # Cleanly destroy VMs, libvirt network/pool, and Phase 2 bridge
    ```
 
+#### Testing KubeVirt VM Failover via CLI
+
+Export the KVM cluster kubeconfig first:
+```bash
+export KUBECONFIG=/home/andy/lab-mono-repo/.state/kubeconfig-kvm.yaml
+```
+
+- **Option 1 — Planned Node Maintenance (Zero-Downtime Live Migration via `kubectl drain`)**:
+  `vms/demo-cirros` sets `evictionStrategy: LiveMigrate`, so draining its host node automatically live-migrates the VM to the surviving node without losing uptime:
+  ```bash
+  # Check which node demo-cirros is currently running on
+  kubectl -n vms get vmi demo-cirros -o wide
+
+  # Drain that node (replace <node> with lab-kvm-node-1 or lab-kvm-node-2)
+  kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
+
+  # Confirm live migration succeeded and the VM moved nodes
+  kubectl -n vms get vmi,vmim -o wide
+
+  # Re-enable scheduling on the drained node
+  kubectl uncordon <node>
+  ```
+  *(To trigger a direct live migration without draining: `virtctl migrate demo-cirros -n vms`. You can also keep `virtctl console demo-cirros -n vms` open in a second terminal to watch the VM stay up continuously across the migration.)*
+
+- **Option 2 — Unplanned Hard Node Crash (Power Off Worker Node `lab-kvm-node-2`)**:
+  Simulate sudden power loss on the worker VM (`lab-kvm-node-2`; keep `lab-kvm-node-1` up as it is the single K3s control-plane node):
+  ```bash
+  # 1. Confirm demo-cirros is on lab-kvm-node-2 (if on node-1, run: virtctl migrate demo-cirros -n vms)
+  kubectl -n vms get vmi demo-cirros -o wide
+
+  # 2. Simulate hard power loss on lab-kvm-node-2
+  virsh -c qemu:///system destroy lab-kvm-node-2
+
+  # 3. Watch node-2 become NotReady (~40s) and KubeVirt reschedule demo-cirros onto lab-kvm-node-1
+  watch -n 3 'kubectl get nodes; echo ""; kubectl -n vms get vm,vmi,pods -o wide'
+  ```
+  - **Timing & fast-forward option**: Kubernetes marks the powered-off node `NotReady` after ~`40s` and waits ~`5m` (default `not-ready` taint toleration) before evicting pods and booting the VM on `lab-kvm-node-1`. To trigger immediate failover during a lab drill once `lab-kvm-node-2` shows `NotReady`, force-delete the stuck launcher pod:
+    ```bash
+    kubectl -n vms delete pod -l kubevirt.io/domain=demo-cirros --grace-period=0 --force
+    ```
+  - **Bring `lab-kvm-node-2` back online** when finished:
+    ```bash
+    virsh -c qemu:///system start lab-kvm-node-2
+    kubectl get nodes -w
+    ```
+
 ---
 
 ## Troubleshooting
