@@ -1,6 +1,6 @@
 # K3s + SPIFFE/SPIRE + Istio STRICT mTLS + Grafana LGTM Lab (Terraform & Terragrunt Stack Monorepo)
 
-A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh and observability lab built on **k3s (via k3d)**, **SPIFFE / SPIRE** (native Envoy SDS workload attestation via `csi.spiffe.io`), **Istio `STRICT` mTLS + SPIFFE `AuthorizationPolicy`**, and the full **Grafana LGTM + Kiali + Headlamp + Argo CD** stack—orchestrated end-to-end as a **10-unit Terraform + Terragrunt Stack monorepo** with native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
+A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh, observability, and virtualization lab built on **k3s (via k3d)**, **SPIFFE / SPIRE** (native Envoy SDS workload attestation via `csi.spiffe.io`), **Istio `STRICT` mTLS + SPIFFE `AuthorizationPolicy`**, and the full **Grafana LGTM + Kiali + Headlamp + Argo CD + Tornjak** stack—plus an optional **2-node libvirt/QEMU Nested KVM native K3s + KubeVirt `v1.10.0`** stack bridged into Argo CD, Grafana, and Istio Gateway—orchestrated end-to-end as **Terraform + Terragrunt Stacks** (`10` core units + `3` hybrid KVM units) with `29` native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
 
 ---
 
@@ -37,24 +37,33 @@ flowchart TD
 | **Demo Workload** | `50-demo-app` | `modules/demo-app` | Mesh-enrolled `demo-app` namespace (Bookinfo + background traffic generator) |
 | **Zero-Trust Policy** | `60-mesh-security` | `modules/mesh-security` | Mesh-wide `PeerAuthentication: STRICT` + explicit SPIFFE-principal (`lab.local/ns/.../sa/...`) `AuthorizationPolicy` rules across all 4 app/platform namespaces |
 
+#### Optional Hybrid KubeVirt Stack (`live/local-kvm/`)
+
+| Layer | Terragrunt Unit | Terraform Module | Key Components |
+| :--- | :--- | :--- | :--- |
+| **KVM Cluster** | `00-kvm-cluster` | `modules/libvirt-k3s-cluster` | 2 Ubuntu 24.04 libvirt/QEMU VMs (`4 vCPU / 8 GiB` each, `host-passthrough` Nested KVM, native K3s `v1.37.4+k3s1`, dedicated NAT network `192.168.124.0/24`) |
+| **Virtualization** | `10-kubevirt` | `modules/kubevirt` | KubeVirt `v1.10.0` (hardware `/dev/kvm`, `LiveMigration`, `Snapshot`), CDI `v1.67.0`, KubeVirt Manager UI `v1.5.4`, live-migratable `vms/demo-cirros` VM |
+| **Multi-Cluster Bridge** | `20-kvm-bridge` | `modules/kvm-bridge` | Registers `local-kvm` in `k3d` Argo CD, deploys Grafana Alloy to remote-write `kubevirt_*` metrics into `k3d` Prometheus/Grafana, and proxies KubeVirt Manager at `http://kubevirt.lab.localhost:8080` |
+
 ### Repository Layout
 
 ```text
 lab-mono-repo/
-├── Makefile                        # bootstrap, lock, hooks, secrets, test, plan, up, verify, status, urls, down
-├── mise.toml                       # Pinned CLI versions (k3d, kubectl, helm, terraform, terragrunt, istioctl, betterleaks)
+├── Makefile                        # bootstrap, lock, hooks, secrets, test, up/verify/down, kvm-up/kvm-verify/kvm-down
+├── mise.toml                       # Pinned CLI versions (k3d, kubectl, helm, terraform, terragrunt, istioctl, betterleaks, k9s, virtctl)
 ├── mise.lock                       # SHA-256 checksums, URLs, and provenance for linux-x64 & linux-arm64
 ├── renovate.json                   # Automated PRs for mise, Terraform providers, Helm charts, K3s, Istio & image digests
 ├── .betterleaks.toml               # Betterleaks secret & hardcoded-password detection rules
 ├── .githooks/
 │   └── pre-commit                  # Blocks commits containing passwords, tokens, or API keys
-├── docs/screenshots/               # Live screenshots of every component running
+├── docs/screenshots/               # Live screenshots of every component (k3d lab + hybrid KubeVirt stack)
 ├── scripts/
 │   ├── install-tools.sh            # Fallback standalone CLI installer
 │   ├── scan-secrets.sh             # Runs betterleaks config check, fs/git scans, and negative self-test
-│   ├── run-unit-tests.sh           # Runs terraform test, helm lint/template, stack validate, betterleaks
-│   └── verify-lab.sh               # Live end-to-end cluster, HBONE, HTTP, and LGTM checks
-├── modules/                        # Reusable Terraform modules + native tests/*.tftest.hcl
+│   ├── run-unit-tests.sh           # Runs terraform test (13 modules), helm lint/template (10 charts), stack validate, betterleaks
+│   ├── verify-lab.sh               # Live end-to-end k3d cluster, SPIRE SVID, STRICT mTLS, HTTP, and LGTM checks
+│   └── verify-kvm.sh               # Live end-to-end Nested KVM, live VM migration, KubeVirt UI, Argo CD, and Grafana checks
+├── modules/                        # 13 reusable Terraform modules + native tests/*.tftest.hcl
 │   ├── k3d-cluster/
 │   ├── gateway-api-crds/
 │   ├── spire/                      # + charts/spire-identities/
@@ -64,12 +73,17 @@ lab-mono-repo/
 │   ├── kiali/                      # + charts/kiali-route/
 │   ├── headlamp/                   # + charts/headlamp-route/
 │   ├── argocd/                     # + charts/argocd-route/
-│   └── demo-app/                   # + charts/demo-mesh-app/
-├── catalog/units/                  # Reusable Terragrunt catalog units
+│   ├── demo-app/                   # + charts/demo-mesh-app/
+│   ├── libvirt-k3s-cluster/        # 2-node libvirt/QEMU Nested KVM native K3s cluster (dmacvicar/libvirt v0.9)
+│   ├── kubevirt/                   # + charts/kubevirt-workloads/ (KubeVirt v1.10.0, CDI, Manager UI, demo VM)
+│   └── kvm-bridge/                 # + charts/kvm-bridge-k3d/ (Argo CD cluster, Prometheus remote-write, UI HTTPRoute)
+├── catalog/units/                  # 13 reusable Terragrunt catalog units (10 core + 3 hybrid KVM)
 └── live/
     ├── root.hcl                    # Centralized local backend & repo root helper
-    └── local/
-        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring all 10 units
+    ├── local/
+    │   └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring the 10-unit rootless k3d lab
+    └── local-kvm/
+        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring the 3-unit hybrid libvirt KVM + KubeVirt stack
 ```
 
 ---
