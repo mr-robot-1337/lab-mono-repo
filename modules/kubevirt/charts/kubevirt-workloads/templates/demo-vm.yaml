@@ -1,0 +1,39 @@
+{{- if .Values.enableDemoVm }}
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{ .Values.demoVmName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.demoVmName }}
+spec:
+  runStrategy: Always
+  template:
+    metadata:
+      labels:
+        kubevirt.io/domain: {{ .Values.demoVmName }}
+        app: {{ .Values.demoVmName }}
+    spec:
+      evictionStrategy: LiveMigrate
+      domain:
+        devices:
+          disks:
+            - name: containerdisk
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              masquerade: {}
+          rng: {}
+        resources:
+          requests:
+            memory: 256Mi
+            cpu: 200m
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: containerdisk
+          containerDisk:
+            image: {{ .Values.demoVmImage }}
+{{- end }}

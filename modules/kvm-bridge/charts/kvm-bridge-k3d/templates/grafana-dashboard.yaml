@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-kubevirt-hybrid
+  namespace: {{ .Values.observabilityNamespace }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  kubevirt-hybrid-overview.json: |
+    {
+      "uid": "kubevirt-hybrid-kvm",
+      "title": "KubeVirt Hybrid KVM Cluster Overview",
+      "tags": ["kubevirt", "kvm", "hybrid", "vms"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "15s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Running VMIs (local-kvm)",
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum(kubevirt_vmi_phase_count{phase=\"running\"}) or vector(0)",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "KubeVirt Info Series",
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "count(kubevirt_info) or vector(0)",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Successful Live Migrations",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum(kubevirt_vmi_migrations_in_scheduling_phase + kubevirt_vmi_migrations_in_running_phase) or vector(0)",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Total KubeVirt Metric Series",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "count({__name__=~\"kubevirt_.*\", cluster=\"local-kvm\"}) or vector(0)",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "VMI Phase Count Over Time",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (phase, node) (kubevirt_vmi_phase_count)",
+              "legendFormat": "{{ "{{phase}} ({{node}})" }}",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "VM CPU Usage (seconds/s)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (name, namespace) (rate(kubevirt_vmi_cpu_usage_seconds_total[2m]))",
+              "legendFormat": "{{ "{{namespace}}/{{name}}" }}",
+              "refId": "A"
+            }
+          ]
+        }
+      ]
+    }

@@ -1,0 +1,18 @@
+{{- if .Values.enableUi }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubevirt-manager-nodeport
+  namespace: kubevirt-manager
+  labels:
+    app: kubevirt-manager
+spec:
+  type: NodePort
+  selector:
+    app: kubevirt-manager
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      nodePort: {{ .Values.uiNodePort }}
+{{- end }}

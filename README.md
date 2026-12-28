@@ -404,6 +404,7 @@ make down-graceful
 | **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | Token via `make headlamp-token` |
 | **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `admin` / `make argocd-password` |
 | **Tornjak** (SPIRE Identity Management UI) | `http://tornjak.lab.localhost:8080` | None (lab mode; API at `tornjak-api.lab.localhost:8080`) |
+| **KubeVirt Manager** (Hybrid KVM VM UI, opt-in) | `http://kubevirt.lab.localhost:8080` | None (enabled via `make kvm-up`; direct URL `http://192.168.124.11:30080`) |
 | **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | None |
 
 ### Remote Access via SSH / VS Code Remote - SSH
@@ -419,6 +420,27 @@ If the lab runs on a remote Linux host, forward port `8080` (shared by all `*.la
     LocalForward 8080 127.0.0.1:8080
     LocalForward 6550 127.0.0.1:6550
   ```
+
+### Optional Hybrid KubeVirt Stack (`live/local-kvm/` — Native K3s in 2 Libvirt VMs)
+
+Keep your rootless Docker `k3d` lab (`live/local/`) untouched while running a dedicated **2-node libvirt/QEMU native K3s + KubeVirt `v1.10.0` + CDI `v1.67.0` + KubeVirt Manager** cluster with **real Nested KVM (`/dev/kvm`)**, **zero-downtime live VM migration**, and **Phase 2 integration** (auto-registered in `k3d` Argo CD, `kubevirt_*` metrics remote-written into `k3d` Prometheus/Grafana, and UI proxied at `http://kubevirt.lab.localhost:8080`).
+
+1. **One-time host libvirt setup** (openSUSE modular sockets; on Ubuntu/Debian use `sudo systemctl enable --now libvirtd`):
+   ```bash
+   sudo usermod -aG libvirt "$USER"
+   sudo systemctl enable --now virtqemud.socket virtnetworkd.socket virtstoraged.socket virtnodedevd.socket virtnwfilterd.socket virtsecretd.socket
+   newgrp libvirt
+   # If system Docker set iptables-legacy FORWARD to DROP, allow libvirt virbr+ forwarding:
+   sudo iptables-legacy -I FORWARD -i virbr+ -j ACCEPT
+   sudo iptables-legacy -I FORWARD -o virbr+ -j ACCEPT
+   ```
+2. **Deploy, verify, and tear down independently**:
+   ```bash
+   make kvm-up       # Provision 2 KVM VMs, native K3s, KubeVirt v1.10.0, CDI, UI & Phase 2 bridge
+   make kvm-verify   # Verify /dev/kvm, live VM migration, UI, Argo CD cluster & Grafana metrics
+   make kvm-status   # Inspect KVM nodes, KubeVirt CR, and VirtualMachines
+   make kvm-down     # Cleanly destroy VMs, libvirt network/pool, and Phase 2 bridge
+   ```
 
 ---
 

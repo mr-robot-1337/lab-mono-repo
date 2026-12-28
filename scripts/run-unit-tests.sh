@@ -18,7 +18,9 @@ for chart in \
   "${ROOT_DIR}/modules/kiali/charts/kiali-route" \
   "${ROOT_DIR}/modules/headlamp/charts/headlamp-route" \
   "${ROOT_DIR}/modules/argocd/charts/argocd-route" \
-  "${ROOT_DIR}/modules/demo-app/charts/demo-mesh-app"; do
+  "${ROOT_DIR}/modules/demo-app/charts/demo-mesh-app" \
+  "${ROOT_DIR}/modules/kubevirt/charts/kubevirt-workloads" \
+  "${ROOT_DIR}/modules/kvm-bridge/charts/kvm-bridge-k3d"; do
   echo "  -> helm lint $(basename "$chart")"
   helm lint "$chart"
   helm template test-release "$chart" >/dev/null
@@ -35,7 +37,10 @@ for mod in \
   kiali \
   headlamp \
   argocd \
-  demo-app; do
+  demo-app \
+  libvirt-k3s-cluster \
+  kubevirt \
+  kvm-bridge; do
   echo "  -> testing modules/${mod}"
   (
     cd "${ROOT_DIR}/modules/${mod}"
@@ -45,9 +50,13 @@ for mod in \
   )
 done
 
-log "4. Generating Terragrunt stack and verifying all 10 stack units"
+log "4. Generating Terragrunt stacks and verifying all units (live/local & live/local-kvm)"
 (
   cd "${ROOT_DIR}/live/local"
+  terragrunt stack generate
+)
+(
+  cd "${ROOT_DIR}/live/local-kvm"
   terragrunt stack generate
 )
 
@@ -57,12 +66,27 @@ for unit in 00-cluster 10-gateway-api 15-spire 20-istio-ambient 30-observability
     echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2
     exit 1
   fi
-  echo "  -> verified generated unit ${unit}"
+  echo "  -> verified generated unit live/local/${unit}"
+done
+
+for unit in 00-kvm-cluster 10-kubevirt 20-kvm-bridge; do
+  unit_dir="${ROOT_DIR}/live/local-kvm/.terragrunt-stack/${unit}"
+  if [[ ! -f "${unit_dir}/terragrunt.hcl" ]]; then
+    echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2
+    exit 1
+  fi
+  echo "  -> verified generated unit live/local-kvm/${unit}"
 done
 
 log "5. Validating Terragrunt HCL formatting and running stack-wide validate"
 (
   cd "${ROOT_DIR}/live/local"
+  terragrunt hcl fmt --check
+  terragrunt stack run --non-interactive -- init -upgrade
+  terragrunt stack run validate --non-interactive
+)
+(
+  cd "${ROOT_DIR}/live/local-kvm"
   terragrunt hcl fmt --check
   terragrunt stack run --non-interactive -- init -upgrade
   terragrunt stack run validate --non-interactive

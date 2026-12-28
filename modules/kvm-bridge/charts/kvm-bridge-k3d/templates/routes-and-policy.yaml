@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubevirt-manager-bridge
+  namespace: {{ .Values.istioNamespace }}
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: {{ .Values.kvmUiNodePort }}
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: kubevirt-manager-bridge-1
+  namespace: {{ .Values.istioNamespace }}
+  labels:
+    kubernetes.io/service-name: kubevirt-manager-bridge
+addressType: IPv4
+ports:
+  - name: http
+    protocol: TCP
+    port: {{ .Values.kvmUiNodePort }}
+endpoints:
+  - addresses:
+      - {{ .Values.kvmServerIp }}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: kubevirt-manager-bridge-plaintext
+  namespace: {{ .Values.istioNamespace }}
+spec:
+  host: kubevirt-manager-bridge.{{ .Values.istioNamespace }}.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: DISABLE
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kubevirt-manager
+  namespace: {{ .Values.istioNamespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gatewayName }}
+      namespace: {{ .Values.istioNamespace }}
+  hostnames:
+    - {{ .Values.kubevirtUiHost }}
+  rules:
+    - backendRefs:
+        - name: kubevirt-manager-bridge
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: prometheus-remote-write
+  namespace: {{ .Values.observabilityNamespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gatewayName }}
+      namespace: {{ .Values.istioNamespace }}
+  hostnames:
+    - {{ .Values.promWriteHost }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/write
+      backendRefs:
+        - name: kube-prometheus-stack-prometheus
+          port: 9090
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-prometheus-remote-write
+  namespace: {{ .Values.observabilityNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "{{ .Values.trustDomain }}/ns/{{ .Values.istioNamespace }}/sa/{{ .Values.gatewayName }}-istio"
+      to:
+        - operation:
+            methods: ["POST"]
+            paths: ["/api/v1/write"]
+            ports: ["9090"]

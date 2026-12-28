@@ -7,9 +7,11 @@ ifeq ($(DOCKER_HOST),)
 endif
 
 STACK_DIR := live/local
+KVM_STACK_DIR := live/local-kvm
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
+KVM_KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-kvm.yaml
 
-.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls grafana-password headlamp-token argocd-password
+.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls grafana-password headlamp-token argocd-password kvm-stack-generate kvm-up kvm-down kvm-status kvm-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -80,6 +82,7 @@ urls: ## Print local lab access URLs
 	@echo "Headlamp: http://headlamp.lab.localhost:8080 (run 'make headlamp-token' for login token)"
 	@echo "Argo CD:  http://argocd.lab.localhost:8080   (admin / run 'make argocd-password')"
 	@echo "Tornjak:  http://tornjak.lab.localhost:8080  (SPIRE Identity Management UI)"
+	@echo "KubeVirt: http://kubevirt.lab.localhost:8080 (Hybrid KVM UI when 'make kvm-up' is running)"
 	@echo "Demo App: http://app.lab.localhost:8080/productpage"
 
 grafana-password: ## Print the Grafana admin password from Kubernetes Secret
@@ -90,3 +93,23 @@ headlamp-token: ## Generate a 24h bearer token for Headlamp UI login
 
 argocd-password: ## Print the initial Argo CD admin password
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo ""
+
+kvm-stack-generate: ## Materialize the hybrid KVM Terragrunt stack under live/local-kvm/.terragrunt-stack
+	@cd $(KVM_STACK_DIR) && terragrunt stack generate
+
+kvm-up: kvm-stack-generate ## Deploy the 2-node libvirt KVM native K3s + KubeVirt + Phase 2 bridge stack
+	@cd $(KVM_STACK_DIR) && terragrunt stack run apply --non-interactive
+
+kvm-down: kvm-stack-generate ## Destroy the hybrid KVM VMs, libvirt network/pool, and Phase 2 bridge resources
+	@cd $(KVM_STACK_DIR) && terragrunt stack run destroy --non-interactive
+	@rm -f $(KVM_KUBECONFIG_PATH) $(CURDIR)/.state/id_ed25519_kvm
+
+kvm-status: ## Show hybrid KVM cluster nodes, KubeVirt components, and VirtualMachines
+	@KUBECONFIG=$(KVM_KUBECONFIG_PATH) kubectl get nodes -o wide
+	@echo ""
+	@KUBECONFIG=$(KVM_KUBECONFIG_PATH) kubectl -n kubevirt get kv,pods
+	@echo ""
+	@KUBECONFIG=$(KVM_KUBECONFIG_PATH) kubectl get vm,vmi -A -o wide
+
+kvm-verify: ## Verify Nested KVM, live VM migration, KubeVirt UI, Argo CD cluster, and Grafana metrics
+	@KVM_KUBECONFIG=$(KVM_KUBECONFIG_PATH) K3D_KUBECONFIG=$(KUBECONFIG_PATH) bash scripts/verify-kvm.sh

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kvm-bridge-k3d
+description: Istio Gateway routes, AuthorizationPolicy, and Grafana dashboard bridging local-kvm into the k3d lab
+type: application
+version: 0.1.0
+appVersion: "1.10.0"

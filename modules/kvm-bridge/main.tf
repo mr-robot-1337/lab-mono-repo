@@ -1,0 +1,251 @@
+locals {
+  grafana_repo          = "https://grafana.github.io/helm-charts"
+  kubevirt_ui_host      = "kubevirt.${var.domain}"
+  prom_write_host       = "prometheus-write.${var.domain}"
+  prom_remote_write_url = "http://${local.prom_write_host}:${var.k3d_http_port}/api/v1/write"
+
+  alloy_kvm_config = <<-EOT
+    discovery.kubernetes "kubevirt_pods" {
+      role = "pod"
+      namespaces {
+        names = ["kubevirt", "cdi"]
+      }
+    }
+
+    discovery.relabel "kubevirt_metrics" {
+      targets = discovery.kubernetes.kubevirt_pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_port_name"]
+        regex         = "metrics"
+        action        = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_kubevirt_io"]
+        target_label  = "component"
+      }
+      rule {
+        replacement  = "${var.kvm_cluster_name}"
+        target_label = "cluster"
+      }
+    }
+
+    prometheus.scrape "kubevirt" {
+      targets         = discovery.relabel.kubevirt_metrics.output
+      scheme          = "https"
+      metrics_path    = "/metrics"
+      scrape_interval = "15s"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      tls_config {
+        insecure_skip_verify = true
+      }
+      forward_to = [prometheus.remote_write.k3d_prometheus.receiver]
+    }
+
+    prometheus.remote_write "k3d_prometheus" {
+      endpoint {
+        url = "${local.prom_remote_write_url}"
+      }
+    }
+  EOT
+}
+
+# 1. Provision Argo CD management ServiceAccount + long-lived token on the KVM cluster
+resource "kubernetes_service_account_v1" "argocd_manager" {
+  provider = kubernetes.kvm
+
+  metadata {
+    name      = "argocd-manager"
+    namespace = "kube-system"
+  }
+}
+
+resource "kubernetes_cluster_role_binding_v1" "argocd_manager" {
+  provider = kubernetes.kvm
+
+  metadata {
+    name = "argocd-manager-cluster-admin"
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "ClusterRole"
+    name      = "cluster-admin"
+  }
+
+  subject {
+    kind      = "ServiceAccount"
+    name      = kubernetes_service_account_v1.argocd_manager.metadata[0].name
+    namespace = kubernetes_service_account_v1.argocd_manager.metadata[0].namespace
+  }
+}
+
+resource "kubernetes_secret_v1" "argocd_manager_token" {
+  provider = kubernetes.kvm
+
+  metadata {
+    name      = "argocd-manager-token"
+    namespace = "kube-system"
+    annotations = {
+      "kubernetes.io/service-account.name" = kubernetes_service_account_v1.argocd_manager.metadata[0].name
+    }
+  }
+
+  type                           = "kubernetes.io/service-account-token"
+  wait_for_service_account_token = true
+
+  depends_on = [kubernetes_cluster_role_binding_v1.argocd_manager]
+}
+
+# 2. Register the KVM cluster declaratively in k3d Argo CD
+resource "kubernetes_secret_v1" "argocd_kvm_cluster" {
+  provider = kubernetes.k3d
+
+  metadata {
+    name      = "cluster-${var.kvm_cluster_name}"
+    namespace = var.argocd_namespace
+    labels = {
+      "argocd.argoproj.io/secret-type" = "cluster"
+    }
+  }
+
+  data = {
+    name   = var.kvm_cluster_name
+    server = "https://${var.kvm_server_ip}:6443"
+    config = jsonencode({
+      bearerToken = lookup(kubernetes_secret_v1.argocd_manager_token.data, "token", "")
+      tlsClientConfig = {
+        insecure = false
+        caData   = base64encode(lookup(kubernetes_secret_v1.argocd_manager_token.data, "ca.crt", ""))
+      }
+    })
+  }
+}
+
+# 3. Expose KubeVirt Manager UI & Prometheus remote-write on k3d Istio Gateway + add Grafana dashboard
+resource "helm_release" "kvm_bridge_k3d" {
+  provider = helm.k3d
+
+  name      = "kvm-bridge-k3d"
+  chart     = "${path.module}/charts/kvm-bridge-k3d"
+  namespace = var.observability_namespace
+  wait      = true
+  timeout   = 180
+
+  values = [
+    yamlencode({
+      istioNamespace         = var.istio_namespace
+      observabilityNamespace = var.observability_namespace
+      gatewayName            = var.gateway_name
+      trustDomain            = var.trust_domain
+      kvmServerIp            = var.kvm_server_ip
+      kvmUiNodePort          = var.kvm_ui_node_port
+      kubevirtUiHost         = local.kubevirt_ui_host
+      promWriteHost          = local.prom_write_host
+      chartHash              = sha1(join("", [for f in fileset("${path.module}/charts/kvm-bridge-k3d", "**") : filesha1("${path.module}/charts/kvm-bridge-k3d/${f}")]))
+    })
+  ]
+}
+
+# 4. Deploy lightweight Grafana Alloy on the KVM cluster to scrape KubeVirt metrics and remote-write to k3d Prometheus
+resource "kubernetes_namespace_v1" "kvm_monitoring" {
+  provider = kubernetes.kvm
+
+  metadata {
+    name = "monitoring"
+  }
+}
+
+resource "kubernetes_cluster_role_v1" "alloy_metrics" {
+  provider = kubernetes.kvm
+
+  metadata {
+    name = "alloy-kubevirt-metrics"
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["pods", "services", "endpoints", "nodes", "nodes/metrics"]
+    verbs      = ["get", "list", "watch"]
+  }
+
+  rule {
+    non_resource_urls = ["/metrics"]
+    verbs             = ["get"]
+  }
+}
+
+resource "kubernetes_cluster_role_binding_v1" "alloy_metrics" {
+  provider = kubernetes.kvm
+
+  metadata {
+    name = "alloy-kubevirt-metrics"
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "ClusterRole"
+    name      = kubernetes_cluster_role_v1.alloy_metrics.metadata[0].name
+  }
+
+  subject {
+    kind      = "ServiceAccount"
+    name      = "alloy-kvm"
+    namespace = kubernetes_namespace_v1.kvm_monitoring.metadata[0].name
+  }
+}
+
+resource "helm_release" "alloy_kvm" {
+  provider = helm.kvm
+
+  name       = "alloy-kvm"
+  repository = local.grafana_repo
+  chart      = "alloy"
+  version    = var.alloy_version
+  namespace  = kubernetes_namespace_v1.kvm_monitoring.metadata[0].name
+  wait       = true
+  timeout    = 300
+
+  values = [
+    yamlencode({
+      controller = {
+        type     = "deployment"
+        replicas = 1
+      }
+      rbac = {
+        create = true
+      }
+      alloy = {
+        configMap = {
+          create  = true
+          content = local.alloy_kvm_config
+        }
+        hostAliases = [
+          {
+            ip        = var.kvm_gateway_ip
+            hostnames = [local.prom_write_host]
+          }
+        ]
+        resources = {
+          requests = {
+            cpu    = "50m"
+            memory = "96Mi"
+          }
+        }
+      }
+    })
+  ]
+
+  depends_on = [
+    helm_release.kvm_bridge_k3d,
+    kubernetes_cluster_role_binding_v1.alloy_metrics,
+  ]
+}

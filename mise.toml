@@ -7,3 +7,4 @@ terragrunt = "1.2.4"
 istioctl = "1.32.2"
 betterleaks = "2.0.3"
 k9s = "latest"
+"github:kubevirt/kubevirt" = { version = "1.10.0", asset_pattern = "virtctl-*", rename_exe = "virtctl" }
