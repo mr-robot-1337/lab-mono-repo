@@ -80,6 +80,16 @@ lab-mono-repo/
 
 ## System Running (Screenshots)
 
+### Post-Quantum TLS 1.3 (`X25519MLKEM768`) & Crypto Agility Overview (`https://grafana.lab.localhost:8443`)
+Live Grafana dashboard confirming **`100.0%` PQC adoption** (`X25519MLKEM768` + `TLS 1.3`, `0` legacy `TLS 1.2` handshakes), real-time PQC handshake rates, `STRICT` `mutual_tls` mesh traffic, and active SPIRE SDS connections:
+
+![Grafana Post-Quantum TLS X25519MLKEM768 Dashboard](docs/screenshots/16-grafana-pqc-tls-dashboard.png)
+
+### Post-Quantum Cryptographic CLI Verification (`OpenSSL 3.5.3` + SPIRE `P-384` + Envoy Stats)
+Live proofs showing `Negotiated TLS1.3 group: X25519MLKEM768` across HTTPS Ingress (`:8443`), `k3d` K3s API (`:6550`), and KVM K3s API (`:6443`), persistent SPIRE `1Gi` PVC with `ECDSA P-384` (`secp384r1`) SVIDs, and east-west Envoy sidecar `ssl_curves_X25519MLKEM768` counters:
+
+![Post-Quantum TLS 1.3 and SPIRE P-384 CLI Verification](docs/screenshots/17-pqc-cli-proof.png)
+
 ### 0. SPIFFE / SPIRE Cryptographic X.509 SVIDs & Zero-Trust `STRICT` mTLS
 All 3 K3s `v1.37.4` nodes attested via `k8s_psat`, live SPIRE-issued X.509 SVIDs (`issuer=C=US, O=Lab-SPIRE-CA, CN=lab.local`, `URI:spiffe://lab.local/ns/.../sa/...`) verified inside Envoy SDS across `demo-app`, `istio-ingress`, `observability`, `argocd`, and `headlamp`, enforced by `PeerAuthentication: STRICT` and SPIFFE `AuthorizationPolicy` rules:
 
