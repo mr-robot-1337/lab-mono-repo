@@ -99,6 +99,11 @@
       "groupName": "Helm charts"
     },
     {
+      "description": "Group Playwright Docker image and Python package updates together so browser binaries stay in sync",
+      "matchPackageNames": ["mcr.microsoft.com/playwright/python", "playwright"],
+      "groupName": "Playwright E2E runtime"
+    },
+    {
       "description": "Pin container image digests for K3s and demo workloads",
       "matchDatasources": ["docker"],
       "pinDigests": true

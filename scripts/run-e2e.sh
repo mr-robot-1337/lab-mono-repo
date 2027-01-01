@@ -42,8 +42,8 @@ if [[ ! -r "$CA_CERT_PATH" ]]; then
   exit 1
 fi
 
-# Build cached Playwright E2E image (tagged by Dockerfile SHA so rebuilds only happen when Dockerfile changes)
-DOCKERFILE_HASH="$(sha256sum "${ROOT_DIR}/tests/e2e/Dockerfile" | awk '{print substr($1,1,12)}')"
+# Build cached Playwright E2E image (tagged by Dockerfile + requirements.txt SHA)
+DOCKERFILE_HASH="$(cat "${ROOT_DIR}/tests/e2e/Dockerfile" "${ROOT_DIR}/tests/e2e/requirements.txt" | sha256sum | awk '{print substr($1,1,12)}')"
 E2E_IMAGE="lab-playwright-e2e:${DOCKERFILE_HASH}"
 if ! docker image inspect "$E2E_IMAGE" >/dev/null 2>&1; then
   echo "==> Building cached Playwright E2E container image (${E2E_IMAGE})..."
