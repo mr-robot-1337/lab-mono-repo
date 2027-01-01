@@ -416,6 +416,8 @@ make verify
 # 4. Inspect cluster resources, local URLs, and retrieve lab credentials from Kubernetes Secrets
 make status
 make urls
+make k9s               # Launch k9s directly against the local k3d cluster
+eval "$(make kubeconfig)"  # Or export KUBECONFIG in your shell for kubectl / k9s
 make grafana-password
 make headlamp-token
 make argocd-password
@@ -425,6 +427,24 @@ make down
 
 #    Or run full reverse-DAG Terragrunt destroy across all 8 units:
 make down-graceful
+```
+
+### Kubeconfig & `k9s` Terminal UI
+
+Both clusters write isolated kubeconfigs under `.state/` (without mutating `~/.kube/config`):
+
+```bash
+# Launch k9s directly against either cluster
+make k9s            # Local k3d cluster (.state/kubeconfig-local.yaml)
+make kvm-k9s        # Hybrid KVM KubeVirt cluster (.state/kubeconfig-kvm.yaml)
+
+# Or export KUBECONFIG into your current shell for kubectl / k9s / virtctl
+eval "$(make kubeconfig)"       # k3d cluster
+eval "$(make kvm-kubeconfig)"   # Hybrid KVM cluster
+
+# Load BOTH clusters at once (switch inside k9s with ':ctx')
+export KUBECONFIG="$PWD/.state/kubeconfig-local.yaml:$PWD/.state/kubeconfig-kvm.yaml"
+k9s
 ```
 
 ### Local Access URLs
@@ -474,11 +494,13 @@ Keep your rootless Docker `k3d` lab (`live/local/`) untouched while running a de
    ```
 2. **Plan, deploy, verify, and tear down independently**:
    ```bash
-   make kvm-plan     # Run Terragrunt stack plan across all 3 hybrid KVM units
-   make kvm-up       # Provision 2 KVM VMs, native K3s, KubeVirt v1.10.0, CDI, UI & Phase 2 bridge
-   make kvm-verify   # Verify /dev/kvm, live VM migration, UI, Argo CD cluster & Grafana metrics
-   make kvm-status   # Inspect KVM nodes, KubeVirt CR, and VirtualMachines
-   make kvm-down     # Cleanly destroy VMs, libvirt network/pool, and Phase 2 bridge
+   make kvm-plan       # Run Terragrunt stack plan across all 3 hybrid KVM units
+   make kvm-up         # Provision 2 KVM VMs, native K3s, KubeVirt v1.10.0, CDI, UI & Phase 2 bridge
+   make kvm-verify     # Verify /dev/kvm, live VM migration, UI, Argo CD cluster & Grafana metrics
+   make kvm-status     # Inspect KVM nodes, KubeVirt CR, and VirtualMachines
+   make kvm-k9s        # Launch k9s against the hybrid KVM KubeVirt cluster
+   make kvm-kubeconfig # Print 'export KUBECONFIG=...' for the hybrid KVM cluster
+   make kvm-down       # Cleanly destroy VMs, libvirt network/pool, and Phase 2 bridge
    ```
 
 #### Testing KubeVirt VM Failover via CLI

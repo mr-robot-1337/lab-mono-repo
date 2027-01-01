@@ -11,10 +11,10 @@ KVM_STACK_DIR := live/local-kvm
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 KVM_KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-kvm.yaml
 
-.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-verify
+.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
 
 help: ## Show available targets
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 bootstrap: ## Install mise (if needed), install all checksum-verified tools from mise.lock, and enable git secret-scanning hooks
 	@if ! command -v mise >/dev/null 2>&1; then \
@@ -86,6 +86,14 @@ urls: ## Print local lab access URLs
 	@echo "KubeVirt: http://kubevirt.lab.localhost:8080 (Hybrid KVM UI when 'make kvm-up' is running)"
 	@echo "Demo App: http://app.lab.localhost:8080/productpage"
 
+kubeconfig: ## Print 'export KUBECONFIG=...' for the k3d cluster (usage: eval "$(make kubeconfig)")
+	@test -f $(KUBECONFIG_PATH) || (echo "ERROR: $(KUBECONFIG_PATH) not found. Run 'make up' first." >&2; exit 1)
+	@echo "export KUBECONFIG=$(KUBECONFIG_PATH)"
+
+k9s: ## Launch k9s against the local k3d cluster
+	@test -f $(KUBECONFIG_PATH) || (echo "ERROR: $(KUBECONFIG_PATH) not found. Run 'make up' first." >&2; exit 1)
+	@KUBECONFIG=$(KUBECONFIG_PATH) k9s
+
 grafana-password: ## Print the Grafana admin password from Kubernetes Secret
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl -n observability get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo ""
 
@@ -115,6 +123,14 @@ kvm-status: ## Show hybrid KVM cluster nodes, KubeVirt components, and VirtualMa
 	@KUBECONFIG=$(KVM_KUBECONFIG_PATH) kubectl -n kubevirt get kv,pods
 	@echo ""
 	@KUBECONFIG=$(KVM_KUBECONFIG_PATH) kubectl get vm,vmi -A -o wide
+
+kvm-kubeconfig: ## Print 'export KUBECONFIG=...' for the hybrid KVM cluster (usage: eval "$(make kvm-kubeconfig)")
+	@test -f $(KVM_KUBECONFIG_PATH) || (echo "ERROR: $(KVM_KUBECONFIG_PATH) not found. Run 'make kvm-up' first." >&2; exit 1)
+	@echo "export KUBECONFIG=$(KVM_KUBECONFIG_PATH)"
+
+kvm-k9s: ## Launch k9s against the hybrid KVM KubeVirt cluster
+	@test -f $(KVM_KUBECONFIG_PATH) || (echo "ERROR: $(KVM_KUBECONFIG_PATH) not found. Run 'make kvm-up' first." >&2; exit 1)
+	@KUBECONFIG=$(KVM_KUBECONFIG_PATH) k9s
 
 kvm-verify: ## Verify Nested KVM, live VM migration, KubeVirt UI, Argo CD cluster, and Grafana metrics
 	@KVM_KUBECONFIG=$(KVM_KUBECONFIG_PATH) K3D_KUBECONFIG=$(KUBECONFIG_PATH) bash scripts/verify-kvm.sh
