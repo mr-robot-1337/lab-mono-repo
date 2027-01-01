@@ -73,7 +73,17 @@ if [[ "$source_node" == "$target_node" ]]; then
   exit 1
 fi
 
-log "5. Verifying Phase 2 Bridge (KubeVirt UI via k3d Gateway, Argo CD cluster, Grafana/Prometheus metrics, PQC TLS 1.3)"
+log "5. Verifying Cilium Tetragon eBPF Runtime Security (DaemonSet, TracingPolicy & kernel BPF programs)"
+kubectl --kubeconfig "$KVM_KUBECONFIG" -n kube-system rollout status ds/tetragon --timeout=120s
+TETRAGON_READY="$(kubectl --kubeconfig "$KVM_KUBECONFIG" -n kube-system get ds tetragon -o jsonpath='{.status.numberReady}')"
+echo "  [Tetragon] Ready eBPF agent pods: ${TETRAGON_READY}"
+if [[ "${TETRAGON_READY:-0}" -lt 2 ]]; then
+  echo "ERROR: Expected at least 2 Ready Tetragon DaemonSet pods on KVM nodes, found ${TETRAGON_READY}" >&2
+  exit 1
+fi
+kubectl --kubeconfig "$KVM_KUBECONFIG" get tracingpolicy detect-sensitive-file-access -o custom-columns=NAME:.metadata.name,CREATED:.metadata.creationTimestamp
+
+log "6. Verifying Phase 2 Bridge (KubeVirt UI via k3d Gateway, Argo CD cluster, KubeVirt & Tetragon metrics, PQC TLS 1.3)"
 KVM_API_GROUP="$(echo | openssl s_client -connect 192.168.124.11:6443 -groups X25519MLKEM768 -brief 2>&1 | grep 'Negotiated TLS1.3 group' || true)"
 echo "  [KVM K3s API :6443] ${KVM_API_GROUP}"
 echo "$KVM_API_GROUP" | grep -q "X25519MLKEM768"
@@ -89,7 +99,7 @@ if [[ -f "$K3D_KUBECONFIG" ]]; then
   kubectl --kubeconfig "$K3D_KUBECONFIG" -n argocd get secret cluster-local-kvm >/dev/null
   echo "  [OK] Argo CD cluster secret cluster-local-kvm registered on k3d"
 
-  echo "  Waiting for KubeVirt metrics remote-write in k3d Prometheus..."
+  echo "  Waiting for KubeVirt and Tetragon metrics remote-write in k3d Prometheus..."
   GRAFANA_PASS=$(kubectl --kubeconfig "$K3D_KUBECONFIG" -n observability get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d)
   dash_title=$(curl -fsS --user "admin:${GRAFANA_PASS}" -H "Host: grafana.lab.localhost" \
     "http://127.0.0.1:${HTTP_PORT}/api/dashboards/uid/kubevirt-hybrid-kvm" \
@@ -112,6 +122,23 @@ if [[ -f "$K3D_KUBECONFIG" ]]; then
     echo "ERROR: No kubevirt_* metrics received in k3d Prometheus via remote-write" >&2
     exit 1
   fi
+
+  tet_series=0
+  for i in $(seq 1 24); do
+    tet_series=$(curl -fsS --user "admin:${GRAFANA_PASS}" -H "Host: grafana.lab.localhost" \
+      --data-urlencode 'query=count({__name__=~"tetragon_.*",cluster="local-kvm"})' \
+      "http://127.0.0.1:${HTTP_PORT}/api/datasources/proxy/uid/prometheus/api/v1/query" \
+      | python3 -c 'import json, sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else 0)' 2>/dev/null || echo 0)
+    if [[ "${tet_series:-0}" -gt 0 ]]; then
+      break
+    fi
+    sleep 5
+  done
+  echo "  [OK] k3d Prometheus Tetragon eBPF metric series (cluster=\"local-kvm\"): ${tet_series}"
+  if [[ "${tet_series:-0}" -le 0 ]]; then
+    echo "ERROR: No tetragon_* metrics received in k3d Prometheus via remote-write" >&2
+    exit 1
+  fi
 fi
 
-log "End-to-end Hybrid KubeVirt + Nested KVM + Live Migration + Phase 2 Bridge verification PASSED!"
+log "End-to-end Hybrid KubeVirt + Nested KVM + Tetragon eBPF + Phase 2 Bridge verification PASSED!"

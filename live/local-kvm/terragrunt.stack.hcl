@@ -44,6 +44,19 @@ unit "kubevirt" {
   }
 }
 
+unit "tetragon" {
+  source = "../../catalog/units/tetragon"
+  path   = "15-tetragon"
+
+  values = {
+    kvm_cluster_path        = "../00-kvm-cluster"
+    namespace               = "kube-system"
+    prometheus_port         = 2112
+    enable_tracing_policies = true
+    enforcement_mode        = "audit"
+  }
+}
+
 unit "kvm_bridge" {
   source = "../../catalog/units/kvm-bridge"
   path   = "20-kvm-bridge"

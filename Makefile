@@ -81,13 +81,17 @@ verify: ## Run end-to-end verification against the live lab cluster
 	@KUBECONFIG=$(KUBECONFIG_PATH) bash scripts/verify-lab.sh
 
 urls: ## Print local lab access URLs
-	@echo "Grafana:  http://grafana.lab.localhost:8080  (admin / run 'make grafana-password')"
-	@echo "Kiali:    http://kiali.lab.localhost:8080"
-	@echo "Headlamp: http://headlamp.lab.localhost:8080 (run 'make headlamp-token' for login token)"
-	@echo "Argo CD:  http://argocd.lab.localhost:8080   (admin / run 'make argocd-password')"
-	@echo "Tornjak:  http://tornjak.lab.localhost:8080  (SPIRE Identity Management UI)"
-	@echo "KubeVirt: http://kubevirt.lab.localhost:8080 (Hybrid KVM UI when 'make kvm-up' is running)"
-	@echo "Demo App: http://app.lab.localhost:8080/productpage"
+	@echo "Grafana:           http://grafana.lab.localhost:8080   | https://grafana.lab.localhost:8443   (admin / make grafana-password)"
+	@echo "  Security Posture: https://grafana.lab.localhost:8443/d/security-posture-lab (Trivy CVEs & Tetragon eBPF)"
+	@echo "  PQC TLS 1.3:      https://grafana.lab.localhost:8443/d/pqc-tls-overview"
+	@echo "  SPIRE & mTLS:     https://grafana.lab.localhost:8443/d/spire-mtls-lab"
+	@echo "  KubeVirt KVM:     https://grafana.lab.localhost:8443/d/kubevirt-hybrid-kvm"
+	@echo "Kiali:             http://kiali.lab.localhost:8080     | https://kiali.lab.localhost:8443"
+	@echo "Headlamp:          http://headlamp.lab.localhost:8080  | https://headlamp.lab.localhost:8443  (make headlamp-token)"
+	@echo "Argo CD:           http://argocd.lab.localhost:8080    | https://argocd.lab.localhost:8443    (admin / make argocd-password)"
+	@echo "Tornjak:           http://tornjak.lab.localhost:8080   | https://tornjak.lab.localhost:8443   (SPIRE UI)"
+	@echo "KubeVirt Manager:  http://kubevirt.lab.localhost:8080  | https://kubevirt.lab.localhost:8443  (Hybrid KVM UI)"
+	@echo "Demo App:          http://app.lab.localhost:8080/productpage | https://app.lab.localhost:8443/productpage"
 
 kubeconfig: ## Print 'export KUBECONFIG=...' for the k3d cluster (usage: eval "$(make kubeconfig)")
 	@test -f $(KUBECONFIG_PATH) || (echo "ERROR: $(KUBECONFIG_PATH) not found. Run 'make up' first." >&2; exit 1)

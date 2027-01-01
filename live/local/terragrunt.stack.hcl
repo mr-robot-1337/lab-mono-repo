@@ -85,6 +85,20 @@ unit "observability" {
   }
 }
 
+unit "trivy_operator" {
+  source = "../../catalog/units/trivy-operator"
+  path   = "35-trivy-operator"
+
+  values = {
+    cluster_path               = "../00-cluster"
+    observability_path         = "../30-observability"
+    namespace                  = "trivy-system"
+    target_namespaces          = "demo-app,headlamp,argocd,observability,istio-system,spire-server"
+    scan_jobs_concurrent_limit = 3
+    enable_service_monitor     = true
+  }
+}
+
 unit "kiali" {
   source = "../../catalog/units/kiali"
   path   = "40-kiali"

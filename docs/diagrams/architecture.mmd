@@ -5,6 +5,7 @@ flowchart TD
         U15["15-spire\nSPIRE 1.17.0 (P-384, PVC, Tornjak)"]
         U2["20-istio-ambient\nIstio 1.32.2 + SPIRE SDS + PQC HTTPS :8443"]
         U3["30-observability\nPrometheus, Grafana, Loki, Alloy, Tempo"]
+        U35["35-trivy-operator\nTrivy Operator (CVEs + ConfigAudit)"]
         U4["40-kiali\nKiali Mesh Topology UI"]
         U45["45-headlamp\nHeadlamp Cluster UI"]
         U46["46-argocd\nArgo CD GitOps"]
@@ -18,6 +19,7 @@ flowchart TD
         U2 --> U3
         U2 --> U45
         U2 --> U5
+        U3 --> U35
         U3 --> U4
         U3 --> U46
         U3 --> U60
@@ -29,10 +31,13 @@ flowchart TD
     subgraph KVM["Hybrid KVM Lab: live/local-kvm (Libvirt/QEMU)"]
         K0["00-kvm-cluster\n2x Ubuntu 24.04 VMs (Nested KVM + K3s)"]
         K1["10-kubevirt\nKubeVirt v1.10.0 + CDI + Manager UI"]
+        K15["15-tetragon\nCilium Tetragon eBPF Runtime Security"]
         K2["20-kvm-bridge\nArgo CD Cluster + PQC Remote-Write + UI Proxy"]
 
         K0 --> K1
+        K0 --> K15
         K1 --> K2
+        K15 -. "Tetragon :2112" .-> K2
     end
 
     K2 -. "PQC HTTPS :8443 Metrics" .-> U3

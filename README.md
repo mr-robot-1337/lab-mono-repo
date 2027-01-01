@@ -1,6 +1,6 @@
 # K3s + SPIFFE/SPIRE + Istio STRICT mTLS + Grafana LGTM Lab (Terraform & Terragrunt Stack Monorepo)
 
-A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh, post-quantum TLS, observability, and virtualization lab built on **k3s (via k3d)**, **SPIFFE / SPIRE `1.17.0`** (`ECDSA P-384` persistent PVC CA + opt-in FIPS 204 `ML-DSA-65`, native Envoy SDS via `csi.spiffe.io`), **Istio `1.32.2` `STRICT` mTLS + Post-Quantum Hybrid TLS 1.3 (`X25519MLKEM768`) + SPIFFE `AuthorizationPolicy`**, and the full **Grafana LGTM + Kiali + Headlamp + Argo CD + Tornjak** stack—plus an optional **2-node libvirt/QEMU Nested KVM native K3s + KubeVirt `v1.10.0`** stack bridged over HTTPS PQC into Argo CD, Grafana, and Istio Gateway—orchestrated end-to-end as **Terraform + Terragrunt Stacks** (`10` core units + `3` hybrid KVM units) with `33` native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
+A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh, post-quantum TLS, cloud-native security, observability, and virtualization lab built on **k3s (via k3d)**, **SPIFFE / SPIRE `1.17.0`** (`ECDSA P-384` persistent PVC CA + opt-in FIPS 204 `ML-DSA-65`, native Envoy SDS via `csi.spiffe.io`), **Istio `1.32.2` `STRICT` mTLS + Post-Quantum Hybrid TLS 1.3 (`X25519MLKEM768`) + SPIFFE `AuthorizationPolicy`**, **Aqua Trivy Operator** (in-cluster CVE, ConfigAudit & RBAC posture scanning), and the full **Grafana LGTM + Kiali + Headlamp + Argo CD + Tornjak** stack—plus an optional **2-node libvirt/QEMU Nested KVM native K3s + KubeVirt `v1.10.0` + Cilium Tetragon (CO-RE eBPF runtime security)** stack bridged over HTTPS PQC into Argo CD, Grafana, and Istio Gateway—orchestrated end-to-end as **Terraform + Terragrunt Stacks** (`11` core units + `4` hybrid KVM units) with `37` native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
 
 ---
 
@@ -16,7 +16,8 @@ A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mes
 | **Gateway API** | `10-gateway-api` | `modules/gateway-api-crds` | Kubernetes Gateway API `v1.7.1` standard CRDs (`Gateway`, `HTTPRoute`) |
 | **Identity Plane** | `15-spire` | `modules/spire` | Hardened SPIRE `1.17.0` Server (`ec-p384` CA/SVIDs, `1Gi` PVC persistence, opt-in `ml-dsa-65`), Agent DaemonSet (`k8s_psat`), Controller Manager, SPIFFE CSI Driver (`csi.spiffe.io`), `ClusterSPIFFEID` (`lab.local`), and **Tornjak** UI/API |
 | **Service Mesh** | `20-istio-ambient` | `modules/istio-ambient` | Istio `1.32.2` Sidecar + native SPIRE SDS (`csi.spiffe.io`), **TLS 1.3 + `X25519MLKEM768`**, ECDSA P-384 Lab Ingress CA + HTTPS `:8443` Gateway, Envoy SSL curve stats, OTLP `Telemetry` |
-| **Observability** | `30-observability` | `modules/observability` | Mesh-enrolled `kube-prometheus-stack` (`2d`/`2GB` cap), `Loki` (`48h` compactor retention), `Grafana Alloy`, `Tempo` (`24h`), SPIRE `PodMonitor`s, SPIRE & **PQC TLS (`pqc-tls-overview`)** Grafana dashboards |
+| **Observability** | `30-observability` | `modules/observability` | Mesh-enrolled `kube-prometheus-stack` (`2d`/`2GB` cap), `Loki` (`48h` compactor retention), `Grafana Alloy`, `Tempo` (`24h`), SPIRE `PodMonitor`s, SPIRE, **PQC TLS (`pqc-tls-overview`)**, and **Security Posture (`security-posture-lab`)** Grafana dashboards |
+| **Vulnerability Scanning** | `35-trivy-operator` | `modules/trivy-operator` | Aqua **Trivy Operator** (in-cluster `VulnerabilityReport`, `ConfigAuditReport`, `RbacAssessmentReport`, `ExposedSecretReport` CRDs + Prometheus `ServiceMonitor`) |
 | **Mesh UI** | `40-kiali` | `modules/kiali` | Mesh-enrolled Kiali wired to Prometheus, Tempo, and Grafana + `HTTPRoute` |
 | **Cluster UI** | `45-headlamp` | `modules/headlamp` | Mesh-enrolled Headlamp Kubernetes UI + `headlamp-admin` RBAC + `HTTPRoute` |
 | **GitOps** | `46-argocd` | `modules/argocd` | Mesh-enrolled Argo CD (`server.insecure` behind Istio Gateway) + Prometheus `ServiceMonitor`s + `HTTPRoute` |
@@ -29,7 +30,8 @@ A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mes
 | :--- | :--- | :--- | :--- |
 | **KVM Cluster** | `00-kvm-cluster` | `modules/libvirt-k3s-cluster` | 2 Ubuntu 24.04 libvirt/QEMU VMs (`4 vCPU / 8 GiB` each, `host-passthrough` Nested KVM, native K3s `v1.37.4+k3s1`, dedicated NAT network `192.168.124.0/24`) |
 | **Virtualization** | `10-kubevirt` | `modules/kubevirt` | KubeVirt `v1.10.0` (hardware `/dev/kvm`, `LiveMigration`, `Snapshot`), CDI `v1.67.0`, KubeVirt Manager UI `v1.5.4`, live-migratable `vms/demo-cirros` VM |
-| **Multi-Cluster Bridge** | `20-kvm-bridge` | `modules/kvm-bridge` | Registers `local-kvm` in `k3d` Argo CD, deploys Grafana Alloy to remote-write `kubevirt_*` metrics into `k3d` Prometheus/Grafana, and proxies KubeVirt Manager at `http://kubevirt.lab.localhost:8080` |
+| **Runtime Security (eBPF)** | `15-tetragon` | `modules/tetragon` | **Cilium Tetragon** CO-RE eBPF DaemonSet (`kube-system`, kernel BTF) + `TracingPolicy/detect-sensitive-file-access` (`/etc/shadow`, `/etc/gshadow`, `/etc/sudoers`) + Prometheus `:2112` |
+| **Multi-Cluster Bridge** | `20-kvm-bridge` | `modules/kvm-bridge` | Registers `local-kvm` in `k3d` Argo CD, deploys Grafana Alloy to remote-write `kubevirt_*` & `tetragon_*` metrics over PQC HTTPS `:8443` into `k3d` Prometheus/Grafana, and proxies KubeVirt Manager at `http(s)://kubevirt.lab.localhost:8080/8443` |
 
 ### Repository Layout
 
@@ -50,37 +52,49 @@ lab-mono-repo/
 ├── scripts/
 │   ├── install-tools.sh            # Fallback standalone CLI installer
 │   ├── scan-secrets.sh             # Runs betterleaks config check, fs/git scans, and negative self-test
-│   ├── run-unit-tests.sh           # Runs terraform test (13 modules), helm lint/template (10 charts), stack validate, betterleaks
-│   ├── verify-lab.sh               # Live end-to-end k3d cluster, SPIRE SVID, STRICT mTLS, HTTP, and LGTM checks
-│   └── verify-kvm.sh               # Live end-to-end Nested KVM, live VM migration, KubeVirt UI, Argo CD, and Grafana checks
-├── modules/                        # 13 reusable Terraform modules + native tests/*.tftest.hcl
+│   ├── run-unit-tests.sh           # Runs terraform test (15 modules), helm lint/template (11 charts), stack validate, betterleaks
+│   ├── verify-lab.sh               # Live end-to-end k3d cluster, SPIRE SVID, STRICT mTLS, PQC, Trivy Operator, HTTP, and LGTM checks
+│   └── verify-kvm.sh               # Live end-to-end Nested KVM, live VM migration, Tetragon eBPF, KubeVirt UI, Argo CD, and Grafana checks
+├── modules/                        # 15 reusable Terraform modules + native tests/*.tftest.hcl
 │   ├── k3d-cluster/
 │   ├── gateway-api-crds/
 │   ├── spire/                      # + charts/spire-identities/
 │   ├── istio-ambient/              # + charts/istio-ingress-gateway/
 │   ├── mesh-security/              # + charts/mesh-security/ (STRICT mTLS + SPIFFE AuthorizationPolicies)
 │   ├── observability/              # + charts/observability-extras/
+│   ├── trivy-operator/             # Aqua Trivy Operator (CVE, ConfigAudit, RBAC, ExposedSecret scanning + ServiceMonitor)
 │   ├── kiali/                      # + charts/kiali-route/
 │   ├── headlamp/                   # + charts/headlamp-route/
 │   ├── argocd/                     # + charts/argocd-route/
 │   ├── demo-app/                   # + charts/demo-mesh-app/
 │   ├── libvirt-k3s-cluster/        # 2-node libvirt/QEMU Nested KVM native K3s cluster (dmacvicar/libvirt v0.9)
 │   ├── kubevirt/                   # + charts/kubevirt-workloads/ (KubeVirt v1.10.0, CDI, Manager UI, demo VM)
-│   └── kvm-bridge/                 # + charts/kvm-bridge-k3d/ (Argo CD cluster, Prometheus remote-write, UI HTTPRoute)
-├── catalog/units/                  # 13 reusable Terragrunt catalog units (10 core + 3 hybrid KVM)
+│   ├── tetragon/                   # + charts/tetragon-policies/ (Cilium Tetragon eBPF + TracingPolicies)
+│   └── kvm-bridge/                 # + charts/kvm-bridge-k3d/ (Argo CD cluster, PQC Prometheus remote-write, UI HTTPRoute)
+├── catalog/units/                  # 15 reusable Terragrunt catalog units (11 core + 4 hybrid KVM)
 └── live/
     ├── root.hcl                    # Centralized local backend & repo root helper
     ├── local/
-    │   └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring the 10-unit rootless k3d lab
+    │   └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring the 11-unit rootless k3d lab
     └── local-kvm/
-        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring the 3-unit hybrid libvirt KVM + KubeVirt stack
+        └── terragrunt.stack.hcl    # Declarative Terragrunt Stack wiring the 4-unit hybrid libvirt KVM + KubeVirt + Tetragon stack
 ```
 
 ---
 
 ## System Running (Screenshots)
 
-### Post-Quantum TLS 1.3 (`X25519MLKEM768`) & Crypto Agility Overview (`https://grafana.lab.localhost:8443`)
+### Security Posture — Trivy CVEs & Tetragon eBPF Runtime (`https://grafana.lab.localhost:8443/d/security-posture-lab`)
+Live Grafana dashboard unifying **Aqua Trivy Operator** image CVE & ConfigAudit findings on `k3d` (`40` Critical CVEs, `215` High CVEs, `294` ConfigAudit findings) with **Cilium Tetragon** CO-RE eBPF runtime events/s (`6,424` total events, `2` loaded `TracingPolicy` nodes, and `2` live `PROCESS_KPROBE` detections) remote-written over PQC HTTPS `:8443` from `local-kvm`:
+
+![Grafana Security Posture Trivy and Tetragon eBPF Dashboard](docs/screenshots/18-grafana-security-posture-dashboard.png)
+
+### Trivy Operator (`k3d`) & Cilium Tetragon eBPF (`local-kvm`) CLI Verification
+Live proofs showing `14` Trivy `VulnerabilityReport` CRs (`1,035` `trivy_*` Prometheus series), `2/2` Ready `ds/tetragon` eBPF pods on `lab-kvm-node-1`/`lab-kvm-node-2`, active `TracingPolicy/detect-sensitive-file-access`, a live kernel `process_kprobe` JSON alert catching `/bin/head -n 1 /etc/shadow` inside `default/tetragon-probe`, and `4,754` `tetragon_*` series arriving in `k3d` Prometheus:
+
+![Trivy Operator and Cilium Tetragon eBPF CLI Verification](docs/screenshots/19-trivy-tetragon-cli-proof.png)
+
+### Post-Quantum TLS 1.3 (`X25519MLKEM768`) & Crypto Agility Overview (`https://grafana.lab.localhost:8443/d/pqc-tls-overview`)
 Live Grafana dashboard confirming **`100.0%` PQC adoption** (`X25519MLKEM768` + `TLS 1.3`, `0` legacy `TLS 1.2` handshakes), real-time PQC handshake rates, `STRICT` `mutual_tls` mesh traffic, and active SPIRE SDS connections:
 
 ![Grafana Post-Quantum TLS X25519MLKEM768 Dashboard](docs/screenshots/16-grafana-pqc-tls-dashboard.png)
@@ -407,10 +421,10 @@ curl -fsSL "https://github.com/betterleaks/betterleaks/releases/download/v${BL_V
 # 1. Run all unit tests (terraform test, helm lint/template, terragrunt stack validate, betterleaks scan)
 make test
 
-# 2. Deploy the complete 8-unit Terragrunt stack
+# 2. Deploy the complete 11-unit Terragrunt stack
 make up
 
-# 3. Verify nodes, Istio Ambient HBONE mTLS, Waypoint, HTTP routes, and live Prometheus/Loki/Tempo data
+# 3. Verify nodes, SPIRE SVIDs, STRICT mTLS, PQC TLS 1.3, Trivy Operator, HTTP routes, and live Prometheus/Loki/Tempo data
 make verify
 
 # 4. Inspect cluster resources, local URLs, and retrieve lab credentials from Kubernetes Secrets
@@ -425,7 +439,7 @@ make argocd-password
 # 5. Fast local teardown (~3s: deletes k3d cluster + local state)
 make down
 
-#    Or run full reverse-DAG Terragrunt destroy across all 8 units:
+#    Or run full reverse-DAG Terragrunt destroy across all 11 units:
 make down-graceful
 ```
 
@@ -453,12 +467,17 @@ k9s
 
 | Service | HTTP URL (`:8080`) | PQC HTTPS URL (`:8443`) | Credentials |
 | :--- | :--- | :--- | :--- |
-| **Grafana** (Metrics, Logs, Traces, PQC & SPIRE Dashboards) | `http://grafana.lab.localhost:8080` | `https://grafana.lab.localhost:8443` | `admin` / `make grafana-password` |
+| **Grafana** (Metrics, Logs, Traces, Dashboards) | `http://grafana.lab.localhost:8080` | `https://grafana.lab.localhost:8443` | `admin` / `make grafana-password` |
+| **Grafana — Security Posture** (Trivy CVEs & Tetragon eBPF) | `http://grafana.lab.localhost:8080/d/security-posture-lab` | `https://grafana.lab.localhost:8443/d/security-posture-lab` | `admin` / `make grafana-password` |
+| **Grafana — Post-Quantum TLS** (`X25519MLKEM768`) | `http://grafana.lab.localhost:8080/d/pqc-tls-overview` | `https://grafana.lab.localhost:8443/d/pqc-tls-overview` | `admin` / `make grafana-password` |
+| **Grafana — SPIFFE / SPIRE & STRICT mTLS** | `http://grafana.lab.localhost:8080/d/spire-mtls-lab` | `https://grafana.lab.localhost:8443/d/spire-mtls-lab` | `admin` / `make grafana-password` |
+| **Grafana — KubeVirt Hybrid KVM** (opt-in) | `http://grafana.lab.localhost:8080/d/kubevirt-hybrid-kvm` | `https://grafana.lab.localhost:8443/d/kubevirt-hybrid-kvm` | `admin` / `make grafana-password` |
 | **Kiali** (Service Mesh Graph) | `http://kiali.lab.localhost:8080` | `https://kiali.lab.localhost:8443` | Anonymous (lab mode) |
 | **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | `https://headlamp.lab.localhost:8443` | Token via `make headlamp-token` |
 | **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `https://argocd.lab.localhost:8443` | `admin` / `make argocd-password` |
 | **Tornjak** (SPIRE Identity Management UI) | `http://tornjak.lab.localhost:8080` | `https://tornjak.lab.localhost:8443` | None (lab mode; API at `tornjak-api.lab.localhost`) |
 | **KubeVirt Manager** (Hybrid KVM VM UI, opt-in) | `http://kubevirt.lab.localhost:8080` | `https://kubevirt.lab.localhost:8443` | None (enabled via `make kvm-up`; direct `http://192.168.124.11:30080`) |
+| **Tetragon eBPF Metrics** (Hybrid KVM nodes, direct) | `http://192.168.124.11:2112/metrics` & `http://192.168.124.12:2112/metrics` | Scraped & remote-written via PQC HTTPS `:8443` | None (host-networked on `local-kvm`) |
 | **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | `https://app.lab.localhost:8443/productpage` | None |
 
 *(See [docs/plans/post-quantum-encryption.md](docs/plans/post-quantum-encryption.md) for the full Post-Quantum TLS 1.3 `X25519MLKEM768` and SPIRE P-384 / FIPS 204 `ML-DSA` architecture and verification commands.)*
@@ -510,6 +529,27 @@ make verify
 ```
 
 *(Modes: `pqc_mode` in `live/local/terragrunt.stack.hcl` defaults to `"hybrid"` (`X25519MLKEM768`, `X25519`, `P-384`); switch to `"strict"` to restrict to `X25519MLKEM768` only and reject classical-only clients.)*
+
+### Cloud-Native Security Posture — Trivy Operator (`k3d`) & Cilium Tetragon eBPF (`local-kvm`)
+
+The lab combines static/continuous Kubernetes vulnerability scanning with real Linux kernel CO-RE eBPF runtime security, unified in the **`Security Posture — Trivy CVEs & Tetragon eBPF Runtime`** Grafana dashboard (`https://grafana.lab.localhost:8443/d/security-posture-lab`):
+
+- **Aqua Trivy Operator (`35-trivy-operator` on `live/local`)**: Continuously scans images, pod specs, RBAC roles, and exposed secrets across `demo-app`, `headlamp`, `argocd`, `observability`, `istio-system`, and `spire-server`, writing Kubernetes-native `VulnerabilityReport`, `ConfigAuditReport`, `RbacAssessmentReport`, and `ExposedSecretReport` CRs and exposing `trivy_*` metrics to Prometheus via `ServiceMonitor`.
+- **Cilium Tetragon (`15-tetragon` on `live/local-kvm`)**: Runs as a privileged CO-RE eBPF DaemonSet directly on the 2 native Ubuntu 24.04 KVM K3s nodes (where full host kernel BTF and `CAP_BPF` are available without compromising rootless Docker on `k3d`). Ships with `TracingPolicy/detect-sensitive-file-access` watching container reads of `/etc/shadow`, `/etc/gshadow`, and `/etc/sudoers` (default `audit` mode; set `enforcement_mode = "enforce"` to add `Sigkill`). `alloy-kvm` scrapes Tetragon `:2112` and remote-writes `tetragon_*` metrics over **PQC HTTPS `:8443`** into `k3d` Prometheus/Grafana.
+
+```bash
+# Inspect live Trivy CVE & ConfigAudit reports on k3d
+eval "$(make kubeconfig)"
+kubectl get vulnerabilityreports,configauditreports -A
+
+# Inspect Tetragon eBPF agent & TracingPolicy on local-kvm
+eval "$(make kvm-kubeconfig)"
+kubectl -n kube-system get ds tetragon && kubectl get tracingpolicy
+
+# Trigger a safe runtime eBPF detection event (container reading /etc/shadow)
+kubectl run tetragon-probe --rm -i --restart=Never --image=busybox:1.36 -- head -n 1 /etc/shadow
+kubectl -n kube-system logs -l app.kubernetes.io/name=tetragon -c export-stdout --tail=50 | grep -i shadow
+```
 
 ### Optional Hybrid KubeVirt Stack (`live/local-kvm/` — Native K3s in 2 Libvirt VMs)
 

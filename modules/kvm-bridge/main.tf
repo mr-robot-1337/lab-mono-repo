@@ -59,6 +59,53 @@ locals {
       forward_to = [prometheus.remote_write.k3d_prometheus.receiver]
     }
 
+    discovery.kubernetes "tetragon_pods" {
+      role = "pod"
+      namespaces {
+        names = ["kube-system"]
+      }
+      selectors {
+        role  = "pod"
+        label = "app.kubernetes.io/name=tetragon"
+      }
+    }
+
+    discovery.relabel "tetragon_metrics" {
+      targets = discovery.kubernetes.tetragon_pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        regex         = "tetragon"
+        action        = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_ip"]
+        regex         = "(.+)"
+        replacement   = "$1:2112"
+        target_label  = "__address__"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label  = "node"
+      }
+      rule {
+        replacement  = "${var.kvm_cluster_name}"
+        target_label = "cluster"
+      }
+    }
+
+    prometheus.scrape "tetragon" {
+      targets         = discovery.relabel.tetragon_metrics.output
+      scheme          = "http"
+      metrics_path    = "/metrics"
+      scrape_interval = "15s"
+      forward_to      = [prometheus.remote_write.k3d_prometheus.receiver]
+    }
+
     prometheus.remote_write "k3d_prometheus" {
       endpoint {
         url = "${local.prom_remote_write_url}"

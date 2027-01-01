@@ -20,6 +20,7 @@ for chart in \
   "${ROOT_DIR}/modules/argocd/charts/argocd-route" \
   "${ROOT_DIR}/modules/demo-app/charts/demo-mesh-app" \
   "${ROOT_DIR}/modules/kubevirt/charts/kubevirt-workloads" \
+  "${ROOT_DIR}/modules/tetragon/charts/tetragon-policies" \
   "${ROOT_DIR}/modules/kvm-bridge/charts/kvm-bridge-k3d"; do
   echo "  -> helm lint $(basename "$chart")"
   helm lint "$chart"
@@ -34,12 +35,14 @@ for mod in \
   istio-ambient \
   mesh-security \
   observability \
+  trivy-operator \
   kiali \
   headlamp \
   argocd \
   demo-app \
   libvirt-k3s-cluster \
   kubevirt \
+  tetragon \
   kvm-bridge; do
   echo "  -> testing modules/${mod}"
   (
@@ -60,7 +63,7 @@ log "4. Generating Terragrunt stacks and verifying all units (live/local & live/
   terragrunt stack generate
 )
 
-for unit in 00-cluster 10-gateway-api 15-spire 20-istio-ambient 30-observability 40-kiali 45-headlamp 46-argocd 50-demo-app 60-mesh-security; do
+for unit in 00-cluster 10-gateway-api 15-spire 20-istio-ambient 30-observability 35-trivy-operator 40-kiali 45-headlamp 46-argocd 50-demo-app 60-mesh-security; do
   unit_dir="${ROOT_DIR}/live/local/.terragrunt-stack/${unit}"
   if [[ ! -f "${unit_dir}/terragrunt.hcl" ]]; then
     echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2
@@ -69,7 +72,7 @@ for unit in 00-cluster 10-gateway-api 15-spire 20-istio-ambient 30-observability
   echo "  -> verified generated unit live/local/${unit}"
 done
 
-for unit in 00-kvm-cluster 10-kubevirt 20-kvm-bridge; do
+for unit in 00-kvm-cluster 10-kubevirt 15-tetragon 20-kvm-bridge; do
   unit_dir="${ROOT_DIR}/live/local-kvm/.terragrunt-stack/${unit}"
   if [[ ! -f "${unit_dir}/terragrunt.hcl" ]]; then
     echo "ERROR: Missing generated unit ${unit_dir}/terragrunt.hcl" >&2

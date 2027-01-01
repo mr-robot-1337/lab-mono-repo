@@ -204,4 +204,42 @@ fi
 curl -fsS --user "admin:${GRAFANA_PASS}" http://grafana.lab.localhost:8080/api/dashboards/uid/pqc-tls-overview \
   | python3 -c 'import json, sys; d=json.load(sys.stdin); print("  Dashboard loaded:", d["dashboard"]["title"])'
 
-log "End-to-end SPIFFE/SPIRE STRICT mTLS + Post-Quantum TLS 1.3 (X25519MLKEM768) verification PASSED!"
+log "9. Verifying Trivy Operator (CVE & ConfigAudit scanning, Prometheus metrics, and Security Posture dashboard)"
+kubectl -n trivy-system rollout status deploy/trivy-operator --timeout=120s
+VULN_REPORTS=0
+CONFIG_REPORTS=0
+for _ in $(seq 1 24); do
+  VULN_REPORTS="$(kubectl get vulnerabilityreports -A --no-headers 2>/dev/null | wc -l || echo 0)"
+  CONFIG_REPORTS="$(kubectl get configauditreports -A --no-headers 2>/dev/null | wc -l || echo 0)"
+  if [[ "${VULN_REPORTS:-0}" -gt 0 && "${CONFIG_REPORTS:-0}" -gt 0 ]]; then
+    break
+  fi
+  sleep 5
+done
+echo "  [Trivy Operator] VulnerabilityReports=${VULN_REPORTS}, ConfigAuditReports=${CONFIG_REPORTS}"
+if [[ "${VULN_REPORTS:-0}" -le 0 || "${CONFIG_REPORTS:-0}" -le 0 ]]; then
+  echo "ERROR: Expected >0 Trivy VulnerabilityReports and ConfigAuditReports across target namespaces" >&2
+  exit 1
+fi
+
+TRIVY_SERIES=0
+for _ in $(seq 1 12); do
+  TRIVY_SERIES="$(curl -fsS --user "admin:${GRAFANA_PASS}" \
+    --get --data-urlencode 'query=count({__name__=~"trivy_.*"}) or vector(0)' \
+    http://grafana.lab.localhost:8080/api/datasources/proxy/uid/prometheus/api/v1/query \
+    | python3 -c 'import json, sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else 0)' 2>/dev/null || echo 0)"
+  if [[ "${TRIVY_SERIES:-0}" -gt 0 ]]; then
+    break
+  fi
+  sleep 5
+done
+echo "  [Prometheus] trivy_* metric series: ${TRIVY_SERIES}"
+if [[ "${TRIVY_SERIES:-0}" -le 0 ]]; then
+  echo "ERROR: Expected >0 trivy_* metric series in Prometheus" >&2
+  exit 1
+fi
+
+curl -fsS --user "admin:${GRAFANA_PASS}" http://grafana.lab.localhost:8080/api/dashboards/uid/security-posture-lab \
+  | python3 -c 'import json, sys; d=json.load(sys.stdin); print("  Dashboard loaded:", d["dashboard"]["title"])'
+
+log "End-to-end SPIFFE/SPIRE STRICT mTLS + Post-Quantum TLS 1.3 + Trivy Operator verification PASSED!"
