@@ -69,6 +69,11 @@ resource "terraform_data" "kubevirt" {
       fi
     EOT
   }
+
+  # Install CDI before KubeVirt so virt-api and virt-controller discover CDI
+  # DataSource CRDs on first boot instead of triggering a simultaneous restart
+  # ("reinit due to CDI api change") right before kubevirt-workloads installs.
+  depends_on = [terraform_data.cdi]
 }
 
 resource "terraform_data" "cdi" {
@@ -113,8 +118,6 @@ resource "terraform_data" "cdi" {
       fi
     EOT
   }
-
-  depends_on = [terraform_data.kubevirt]
 }
 
 resource "terraform_data" "kubevirt_manager" {
@@ -170,6 +173,7 @@ resource "helm_release" "kubevirt_workloads" {
   chart           = "${path.module}/charts/kubevirt-workloads"
   namespace       = kubernetes_namespace_v1.vms.metadata[0].name
   wait            = true
+  atomic          = true
   cleanup_on_fail = true
   timeout         = 300
 

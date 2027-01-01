@@ -35,8 +35,8 @@ run "deploys_kubevirt_with_hardware_kvm_cdi_ui_and_demo_vm" {
   }
 
   assert {
-    condition     = helm_release.kubevirt_workloads.cleanup_on_fail == true
-    error_message = "Expected kubevirt-workloads Helm release to enable cleanup_on_fail for clean retries."
+    condition     = helm_release.kubevirt_workloads.atomic == true && helm_release.kubevirt_workloads.cleanup_on_fail == true
+    error_message = "Expected kubevirt-workloads Helm release to enable atomic and cleanup_on_fail for clean retries."
   }
 }
 
