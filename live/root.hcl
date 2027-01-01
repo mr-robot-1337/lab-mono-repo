@@ -1,3 +1,5 @@
+terraform_binary = "terraform"
+
 locals {
   repo_root = abspath("${get_parent_terragrunt_dir("root")}/..")
 }
