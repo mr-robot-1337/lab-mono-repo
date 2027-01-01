@@ -11,7 +11,7 @@ KVM_STACK_DIR := live/local-kvm
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 KVM_KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-kvm.yaml
 
-.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls grafana-password headlamp-token argocd-password kvm-stack-generate kvm-up kvm-down kvm-status kvm-verify
+.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -97,6 +97,9 @@ argocd-password: ## Print the initial Argo CD admin password
 
 kvm-stack-generate: ## Materialize the hybrid KVM Terragrunt stack under live/local-kvm/.terragrunt-stack
 	@cd $(KVM_STACK_DIR) && terragrunt stack generate
+
+kvm-plan: kvm-stack-generate ## Run Terragrunt stack plan across all hybrid KVM units
+	@cd $(KVM_STACK_DIR) && terragrunt stack run plan --non-interactive
 
 kvm-up: kvm-stack-generate ## Deploy the 2-node libvirt KVM native K3s + KubeVirt + Phase 2 bridge stack
 	@bash scripts/check-kvm-host.sh --mode preflight

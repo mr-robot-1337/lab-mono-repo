@@ -472,8 +472,9 @@ Keep your rootless Docker `k3d` lab (`live/local/`) untouched while running a de
    sudo iptables-legacy -I FORWARD -i virbr+ -j ACCEPT
    sudo iptables-legacy -I FORWARD -o virbr+ -j ACCEPT
    ```
-2. **Deploy, verify, and tear down independently**:
+2. **Plan, deploy, verify, and tear down independently**:
    ```bash
+   make kvm-plan     # Run Terragrunt stack plan across all 3 hybrid KVM units
    make kvm-up       # Provision 2 KVM VMs, native K3s, KubeVirt v1.10.0, CDI, UI & Phase 2 bridge
    make kvm-verify   # Verify /dev/kvm, live VM migration, UI, Argo CD cluster & Grafana metrics
    make kvm-status   # Inspect KVM nodes, KubeVirt CR, and VirtualMachines
