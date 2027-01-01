@@ -333,10 +333,45 @@ resource "terraform_data" "wait_for_k3s" {
 
       SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -i ${self.input.ssh_key_path}"
 
+      echo "Waiting for SSH on ${self.input.server_ip}..."
+      ssh_ready=0
+      for i in $(seq 1 60); do
+        if ssh $SSH_OPTS ubuntu@${self.input.server_ip} "true" 2>/dev/null; then
+          ssh_ready=1
+          break
+        fi
+        sleep 3
+      done
+      if [[ "$ssh_ready" -ne 1 ]]; then
+        echo "ERROR: Timed out waiting for SSH on ${self.input.server_ip}." >&2
+        exit 1
+      fi
+
+      if ! ssh $SSH_OPTS ubuntu@${self.input.server_ip} "test -r /etc/rancher/k3s/k3s.yaml" 2>/dev/null; then
+        echo "Checking outbound internet access from ${self.input.server_ip} (required for K3s install)..."
+        if ! ssh $SSH_OPTS ubuntu@${self.input.server_ip} "curl -sfI --max-time 10 https://get.k3s.io >/dev/null" 2>/dev/null; then
+          echo "ERROR: KVM VM ${self.input.server_ip} cannot reach https://get.k3s.io (outbound forwarding/NAT blocked on host)." >&2
+          echo "If system docker.service is active, it sets iptables-legacy FORWARD to DROP while libvirt uses nftables." >&2
+          echo "Fix on host, then run 'make kvm-down && make kvm-up':" >&2
+          echo "  sudo iptables-legacy -I FORWARD -i virbr+ -j ACCEPT" >&2
+          echo "  sudo iptables-legacy -I FORWARD -o virbr+ -j ACCEPT" >&2
+          echo "(Or if using rootless Docker exclusively: sudo systemctl disable --now docker.service docker.socket)" >&2
+          exit 1
+        fi
+      fi
+
       echo "Waiting for K3s API kubeconfig on ${self.input.server_ip}..."
       for i in $(seq 1 90); do
         if ssh $SSH_OPTS ubuntu@${self.input.server_ip} "test -r /etc/rancher/k3s/k3s.yaml" 2>/dev/null; then
           break
+        fi
+        ci_status=$(ssh $SSH_OPTS ubuntu@${self.input.server_ip} "cloud-init status 2>/dev/null | awk '{print \$2}'" 2>/dev/null || true)
+        if [[ "$ci_status" == "done" || "$ci_status" == "error" ]]; then
+          if ! ssh $SSH_OPTS ubuntu@${self.input.server_ip} "test -r /etc/rancher/k3s/k3s.yaml" 2>/dev/null; then
+            echo "ERROR: cloud-init finished (status=$${ci_status}) on ${self.input.server_ip} without installing K3s." >&2
+            ssh $SSH_OPTS ubuntu@${self.input.server_ip} "sudo tail -n 30 /var/log/cloud-init-output.log" >&2 || true
+            exit 1
+          fi
         fi
         sleep 5
       done

@@ -99,6 +99,7 @@ kvm-stack-generate: ## Materialize the hybrid KVM Terragrunt stack under live/lo
 	@cd $(KVM_STACK_DIR) && terragrunt stack generate
 
 kvm-up: kvm-stack-generate ## Deploy the 2-node libvirt KVM native K3s + KubeVirt + Phase 2 bridge stack
+	@bash scripts/check-kvm-host.sh --mode preflight
 	@cd $(KVM_STACK_DIR) && terragrunt stack run apply --non-interactive
 
 kvm-down: kvm-stack-generate ## Destroy the hybrid KVM VMs, libvirt network/pool, and Phase 2 bridge resources

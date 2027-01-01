@@ -95,4 +95,9 @@ log "5. Validating Terragrunt HCL formatting and running stack-wide validate"
 log "6. Running Betterleaks password & secret scan"
 bash "${ROOT_DIR}/scripts/scan-secrets.sh"
 
+log "7. Testing and running host KVM/libvirt forwarding check (iptables-legacy virbr+)"
+bash -n "${ROOT_DIR}/scripts/check-kvm-host.sh"
+bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode self-test
+bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode warn
+
 log "All unit tests, secret scans, and static validations PASSED!"

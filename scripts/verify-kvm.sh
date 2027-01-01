@@ -9,6 +9,9 @@ HTTP_PORT="${HTTP_PORT:-8080}"
 
 log() { printf "\n==> %s\n" "$*"; }
 
+log "0. Checking host KVM/libvirt forwarding prerequisites"
+bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode verify
+
 if [[ ! -f "$KVM_KUBECONFIG" ]]; then
   echo "ERROR: KVM kubeconfig not found at $KVM_KUBECONFIG. Run 'make kvm-up' first." >&2
   exit 1
