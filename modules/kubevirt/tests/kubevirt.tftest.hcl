@@ -33,6 +33,11 @@ run "deploys_kubevirt_with_hardware_kvm_cdi_ui_and_demo_vm" {
     condition     = output.ui_direct_url == "http://192.168.124.11:30080"
     error_message = "Expected direct UI URL http://192.168.124.11:30080."
   }
+
+  assert {
+    condition     = helm_release.kubevirt_workloads.cleanup_on_fail == true
+    error_message = "Expected kubevirt-workloads Helm release to enable cleanup_on_fail for clean retries."
+  }
 }
 
 run "rejects_invalid_kubevirt_version" {

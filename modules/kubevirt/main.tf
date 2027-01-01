@@ -46,6 +46,13 @@ resource "terraform_data" "kubevirt" {
       kubectl --kubeconfig "$KC" apply --server-side --force-conflicts -f "${self.input.cr_url}"
       kubectl --kubeconfig "$KC" -n kubevirt patch kubevirt kubevirt --type=merge -p '${self.input.patch_json}'
       kubectl --kubeconfig "$KC" -n kubevirt wait --for=condition=Available kv/kubevirt --timeout=360s
+      kubectl --kubeconfig "$KC" -n kubevirt rollout status deploy/virt-api --timeout=180s
+      for i in $(seq 1 30); do
+        if [[ -n "$(kubectl --kubeconfig "$KC" -n kubevirt get endpoints virt-api -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null || true)" ]]; then
+          break
+        fi
+        sleep 2
+      done
     EOT
   }
 
@@ -159,11 +166,12 @@ resource "kubernetes_namespace_v1" "vms" {
 }
 
 resource "helm_release" "kubevirt_workloads" {
-  name      = "kubevirt-workloads"
-  chart     = "${path.module}/charts/kubevirt-workloads"
-  namespace = kubernetes_namespace_v1.vms.metadata[0].name
-  wait      = true
-  timeout   = 300
+  name            = "kubevirt-workloads"
+  chart           = "${path.module}/charts/kubevirt-workloads"
+  namespace       = kubernetes_namespace_v1.vms.metadata[0].name
+  wait            = true
+  cleanup_on_fail = true
+  timeout         = 300
 
   values = [
     yamlencode({
