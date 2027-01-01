@@ -13,6 +13,10 @@ locals {
       {
         arg         = "--kubelet-arg=feature-gates=KubeletInUserNamespace=true"
         nodeFilters = ["server:*", "agent:*"]
+      },
+      {
+        arg         = "--kube-proxy-arg=masquerade-all=true"
+        nodeFilters = ["server:*", "agent:*"]
       }
     ] : []
   )

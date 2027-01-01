@@ -77,7 +77,7 @@ variable "disable_traefik" {
 }
 
 variable "enable_rootless_mode" {
-  description = "Enable KubeletInUserNamespace feature gate for rootless Docker/Podman hosts."
+  description = "Enable rootless Docker/Podman compatibility (KubeletInUserNamespace feature gate and kube-proxy masquerade-all for non-init netns without br_netfilter)."
   type        = bool
   default     = true
 }

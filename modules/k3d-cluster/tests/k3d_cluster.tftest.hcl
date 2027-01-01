@@ -38,6 +38,11 @@ run "renders_k3d_config_with_traefik_disabled" {
     condition     = strcontains(local_file.k3d_config.content, "KubeletInUserNamespace=true")
     error_message = "Expected rendered k3d config to enable KubeletInUserNamespace for rootless Docker."
   }
+
+  assert {
+    condition     = strcontains(local_file.k3d_config.content, "--kube-proxy-arg=masquerade-all=true")
+    error_message = "Expected rendered k3d config to enable kube-proxy masquerade-all for rootless Docker."
+  }
 }
 
 run "allows_enabling_traefik_when_requested" {
