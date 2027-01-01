@@ -2,3 +2,6 @@ gatewayName: istio-ingress
 domain: lab.localhost
 tracingSamplingPercentage: 100
 enableSpire: false
+enableHttps: true
+tlsSecretName: lab-ingress-tls
+chartHash: ""

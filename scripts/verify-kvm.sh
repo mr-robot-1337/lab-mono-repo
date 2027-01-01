@@ -73,7 +73,11 @@ if [[ "$source_node" == "$target_node" ]]; then
   exit 1
 fi
 
-log "5. Verifying Phase 2 Bridge (KubeVirt UI via k3d Gateway, Argo CD cluster, Grafana/Prometheus metrics)"
+log "5. Verifying Phase 2 Bridge (KubeVirt UI via k3d Gateway, Argo CD cluster, Grafana/Prometheus metrics, PQC TLS 1.3)"
+KVM_API_GROUP="$(echo | openssl s_client -connect 192.168.124.11:6443 -groups X25519MLKEM768 -brief 2>&1 | grep 'Negotiated TLS1.3 group' || true)"
+echo "  [KVM K3s API :6443] ${KVM_API_GROUP}"
+echo "$KVM_API_GROUP" | grep -q "X25519MLKEM768"
+
 ui_code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Host: kubevirt.lab.localhost" "http://127.0.0.1:${HTTP_PORT}/")
 if [[ "$ui_code" != "200" ]]; then
   echo "ERROR: KubeVirt Manager UI via http://kubevirt.lab.localhost:${HTTP_PORT}/ returned HTTP ${ui_code}" >&2

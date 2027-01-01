@@ -59,4 +59,7 @@ inputs = {
   tempo_otlp_service          = values.tempo_otlp_service
   tempo_otlp_port             = values.tempo_otlp_port
   tracing_sampling_percentage = values.tracing_sampling_percentage
+  pqc_mode                    = values.pqc_mode
+  enable_https                = values.enable_https
+  state_dir                   = "${include.root.locals.repo_root}/.state"
 }

@@ -20,8 +20,8 @@ run "deploys_spire_with_custom_trust_domain_and_csi" {
   }
 
   assert {
-    condition     = helm_release.spire.chart == "spire" && strcontains(helm_release.spire.values[0], "lab.local") && strcontains(helm_release.spire.values[0], "tornjak-api.lab.localhost:8080")
-    error_message = "SPIRE chart must be configured with trustDomain=lab.local and Tornjak API URL."
+    condition     = helm_release.spire.chart == "spire" && strcontains(helm_release.spire.values[0], "lab.local") && strcontains(helm_release.spire.values[0], "tornjak-api.lab.localhost:8080") && strcontains(helm_release.spire.values[0], "ec-p384") && strcontains(helm_release.spire.values[0], "pvc")
+    error_message = "SPIRE chart must configure trustDomain=lab.local, Tornjak API URL, ec-p384 keys, and PVC persistence."
   }
 
   assert {
@@ -38,4 +38,30 @@ run "rejects_placeholder_trust_domain" {
   }
 
   expect_failures = [var.trust_domain]
+}
+
+run "supports_opt_in_fips_204_ml_dsa_65_key_type" {
+  command = plan
+
+  variables {
+    trust_domain  = "lab.local"
+    ca_key_type   = "ml-dsa-65"
+    svid_key_type = "ml-dsa-65"
+  }
+
+  assert {
+    condition     = strcontains(helm_release.spire.values[0], "ml-dsa-65")
+    error_message = "SPIRE module must support FIPS 204 ml-dsa-65 CA and SVID key types."
+  }
+}
+
+run "rejects_invalid_ca_key_type" {
+  command = plan
+
+  variables {
+    trust_domain = "lab.local"
+    ca_key_type  = "rsa-1024"
+  }
+
+  expect_failures = [var.ca_key_type]
 }

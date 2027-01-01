@@ -40,9 +40,12 @@ generate "k8s_providers" {
 }
 
 inputs = {
-  trust_domain   = values.trust_domain
-  cluster_name   = dependency.cluster.outputs.cluster_name
-  enable_tornjak = values.enable_tornjak
-  domain         = values.domain
-  http_port      = dependency.cluster.outputs.http_port
+  trust_domain     = values.trust_domain
+  cluster_name     = dependency.cluster.outputs.cluster_name
+  enable_tornjak   = values.enable_tornjak
+  domain           = values.domain
+  http_port        = dependency.cluster.outputs.http_port
+  ca_key_type      = values.ca_key_type
+  svid_key_type    = values.svid_key_type
+  persistence_type = values.persistence_type
 }

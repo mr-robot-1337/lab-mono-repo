@@ -46,3 +46,14 @@ variable "demo_app_namespace" {
   type    = string
   default = "demo-app"
 }
+
+variable "pqc_mode" {
+  description = "Post-quantum TLS 1.3 key exchange enforcement mode on EnvoyFilter ('off', 'hybrid', or 'strict')."
+  type        = string
+  default     = "hybrid"
+
+  validation {
+    condition     = contains(["off", "hybrid", "strict"], var.pqc_mode)
+    error_message = "pqc_mode must be one of 'off', 'hybrid', or 'strict'."
+  }
+}

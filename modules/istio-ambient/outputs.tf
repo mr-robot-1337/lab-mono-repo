@@ -32,3 +32,13 @@ output "mesh_mode" {
   description = "Active Istio data plane mode (ambient or sidecar)."
   value       = var.mesh_mode
 }
+
+output "pqc_mode" {
+  description = "Active post-quantum TLS 1.3 key exchange mode (off, hybrid, or strict)."
+  value       = var.pqc_mode
+}
+
+output "ingress_ca_cert_path" {
+  description = "Path to the exported public Lab Ingress CA certificate for HTTPS verification."
+  value       = local.ingress_ca_cert_out
+}

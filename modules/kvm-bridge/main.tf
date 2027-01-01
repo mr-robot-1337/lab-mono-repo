@@ -1,8 +1,17 @@
 locals {
-  grafana_repo          = "https://grafana.github.io/helm-charts"
-  kubevirt_ui_host      = "kubevirt.${var.domain}"
-  prom_write_host       = "prometheus-write.${var.domain}"
-  prom_remote_write_url = "http://${local.prom_write_host}:${var.k3d_http_port}/api/v1/write"
+  grafana_repo     = "https://grafana.github.io/helm-charts"
+  kubevirt_ui_host = "kubevirt.${var.domain}"
+  prom_write_host  = "prometheus-write.${var.domain}"
+  ca_cert_pem = (
+    var.enable_pqc_https_remote_write && var.k3d_ingress_ca_cert_path != "" && fileexists(var.k3d_ingress_ca_cert_path)
+  ) ? file(var.k3d_ingress_ca_cert_path) : ""
+  use_https_remote_write = var.enable_pqc_https_remote_write && local.ca_cert_pem != ""
+  prom_remote_write_url = local.use_https_remote_write ? (
+    "https://${local.prom_write_host}:${var.k3d_https_port}/api/v1/write"
+    ) : (
+    "http://${local.prom_write_host}:${var.k3d_http_port}/api/v1/write"
+  )
+  prom_remote_write_tls = local.use_https_remote_write ? "        tls_config {\n          ca_file = \"/etc/alloy/ca/ca.crt\"\n        }\n" : ""
 
   alloy_kvm_config = <<-EOT
     discovery.kubernetes "kubevirt_pods" {
@@ -53,7 +62,7 @@ locals {
     prometheus.remote_write "k3d_prometheus" {
       endpoint {
         url = "${local.prom_remote_write_url}"
-      }
+${local.prom_remote_write_tls}      }
     }
   EOT
 }
@@ -164,6 +173,20 @@ resource "kubernetes_namespace_v1" "kvm_monitoring" {
   }
 }
 
+resource "kubernetes_config_map_v1" "k3d_ingress_ca" {
+  count    = local.use_https_remote_write ? 1 : 0
+  provider = kubernetes.kvm
+
+  metadata {
+    name      = "k3d-ingress-ca"
+    namespace = kubernetes_namespace_v1.kvm_monitoring.metadata[0].name
+  }
+
+  data = {
+    "ca.crt" = local.ca_cert_pem
+  }
+}
+
 resource "kubernetes_cluster_role_v1" "alloy_metrics" {
   provider = kubernetes.kvm
 
@@ -219,6 +242,16 @@ resource "helm_release" "alloy_kvm" {
       controller = {
         type     = "deployment"
         replicas = 1
+        volumes = {
+          extra = local.use_https_remote_write ? [
+            {
+              name = "k3d-ingress-ca"
+              configMap = {
+                name = "k3d-ingress-ca"
+              }
+            }
+          ] : []
+        }
       }
       rbac = {
         create = true
@@ -234,6 +267,15 @@ resource "helm_release" "alloy_kvm" {
             hostnames = [local.prom_write_host]
           }
         ]
+        mounts = {
+          extra = local.use_https_remote_write ? [
+            {
+              name      = "k3d-ingress-ca"
+              mountPath = "/etc/alloy/ca"
+              readOnly  = true
+            }
+          ] : []
+        }
         resources = {
           requests = {
             cpu    = "50m"
@@ -247,5 +289,6 @@ resource "helm_release" "alloy_kvm" {
   depends_on = [
     helm_release.kvm_bridge_k3d,
     kubernetes_cluster_role_binding_v1.alloy_metrics,
+    kubernetes_config_map_v1.k3d_ingress_ca,
   ]
 }

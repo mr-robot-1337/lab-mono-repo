@@ -68,3 +68,36 @@ variable "http_port" {
   type        = number
   default     = 8080
 }
+
+variable "ca_key_type" {
+  description = "Cryptographic key type for SPIRE Server CA (ec-p384 CNSA 2.0 baseline, or opt-in FIPS 204 ml-dsa-65/ml-dsa-87)."
+  type        = string
+  default     = "ec-p384"
+
+  validation {
+    condition     = contains(["ec-p256", "ec-p384", "rsa-2048", "rsa-4096", "ml-dsa-65", "ml-dsa-87"], var.ca_key_type)
+    error_message = "ca_key_type must be one of ec-p256, ec-p384, rsa-2048, rsa-4096, ml-dsa-65, or ml-dsa-87."
+  }
+}
+
+variable "svid_key_type" {
+  description = "Cryptographic key type for SPIRE Agent and workload X.509-SVIDs."
+  type        = string
+  default     = "ec-p384"
+
+  validation {
+    condition     = contains(["ec-p256", "ec-p384", "rsa-2048", "rsa-4096", "ml-dsa-65", "ml-dsa-87"], var.svid_key_type)
+    error_message = "svid_key_type must be one of ec-p256, ec-p384, rsa-2048, rsa-4096, ml-dsa-65, or ml-dsa-87."
+  }
+}
+
+variable "persistence_type" {
+  description = "Storage backend for SPIRE Server SQLite DB and CA keys ('pvc' persists CA across restarts; 'emptyDir' is ephemeral)."
+  type        = string
+  default     = "pvc"
+
+  validation {
+    condition     = contains(["emptyDir", "pvc"], var.persistence_type)
+    error_message = "persistence_type must be either 'emptyDir' or 'pvc'."
+  }
+}

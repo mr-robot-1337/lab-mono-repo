@@ -1,5 +1,7 @@
 mock_provider "kubernetes" {}
 mock_provider "helm" {}
+mock_provider "tls" {}
+mock_provider "local" {}
 
 run "configures_ambient_mode_and_k3d_platform" {
   command = plan
@@ -65,13 +67,13 @@ run "configures_sidecar_mode_with_spire_sds_csi" {
   }
 
   assert {
-    condition     = strcontains(helm_release.istiod.values[0], "csi.spiffe.io") && strcontains(helm_release.istiod.values[0], "lab.local")
-    error_message = "Sidecar+SPIRE mode must configure csi.spiffe.io injector template and trustDomain=lab.local."
+    condition     = strcontains(helm_release.istiod.values[0], "csi.spiffe.io") && strcontains(helm_release.istiod.values[0], "lab.local") && strcontains(helm_release.istiod.values[0], "X25519MLKEM768") && strcontains(helm_release.istiod.values[0], "TLSV1_3")
+    error_message = "Sidecar+SPIRE mode must configure csi.spiffe.io, trustDomain=lab.local, TLSV1_3, and X25519MLKEM768."
   }
 
   assert {
-    condition     = strcontains(helm_release.ingress_gateway.values[0], "enableSpire") && output.trust_domain == "lab.local" && output.mesh_mode == "sidecar"
-    error_message = "Ingress gateway and outputs must reflect sidecar+SPIRE configuration."
+    condition     = strcontains(helm_release.ingress_gateway.values[0], "enableSpire") && strcontains(helm_release.ingress_gateway.values[0], "enableHttps") && output.trust_domain == "lab.local" && output.mesh_mode == "sidecar" && output.pqc_mode == "hybrid"
+    error_message = "Ingress gateway and outputs must reflect sidecar+SPIRE+HTTPS PQC configuration."
   }
 }
 
@@ -93,4 +95,14 @@ run "rejects_out_of_range_tracing_sampling" {
   }
 
   expect_failures = [var.tracing_sampling_percentage]
+}
+
+run "rejects_invalid_pqc_mode" {
+  command = plan
+
+  variables {
+    pqc_mode = "quantum-magic"
+  }
+
+  expect_failures = [var.pqc_mode]
 }

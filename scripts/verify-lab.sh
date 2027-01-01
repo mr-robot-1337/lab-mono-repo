@@ -98,9 +98,21 @@ else
   echo "  [OK] STRICT mTLS rejected plaintext request from unmeshed default/mtls-plaintext-probe."
 fi
 
-LOADGEN_POD="$(kubectl get pod -n demo-app -l app=traffic-generator -o jsonpath='{.items[0].metadata.name}')"
-DENY_CODE="$(kubectl exec -n demo-app "$LOADGEN_POD" -c curl -- \
-  curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://headlamp.headlamp.svc.cluster.local/ || true)"
+LOADGEN_POD="$(kubectl get pod -n demo-app -l app=traffic-generator -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
+if [[ -n "$LOADGEN_POD" ]]; then
+  DENY_CODE="$(kubectl exec -n demo-app "$LOADGEN_POD" -c curl -- \
+    curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://headlamp.headlamp.svc.cluster.local/ || true)"
+else
+  PROD_PROBE_POD="$(kubectl get pod -n demo-app -l app=productpage -o jsonpath='{.items[0].metadata.name}')"
+  DENY_CODE="$(kubectl exec -n demo-app "$PROD_PROBE_POD" -c productpage -- \
+    python3 -c 'import urllib.request, urllib.error
+try:
+    r = urllib.request.urlopen("http://headlamp.headlamp.svc.cluster.local/", timeout=5)
+    print(r.status)
+except urllib.error.HTTPError as e:
+    print(e.code)
+' 2>/dev/null || true)"
+fi
 if [[ "$DENY_CODE" == "403" ]]; then
   echo "  [OK] SPIFFE AuthorizationPolicy denied unauthorized cross-namespace call (demo-app -> headlamp) with HTTP 403."
 else
@@ -149,4 +161,47 @@ curl -fsS --user "admin:${GRAFANA_PASS}" \
   'http://grafana.lab.localhost:8080/api/datasources/proxy/uid/tempo/api/search?limit=5' \
   | python3 -c 'import json, sys; r=json.load(sys.stdin); traces=r.get("traces", []); print(f"     traces found: {len(traces)}", [t.get("rootServiceName") for t in traces])'
 
-log "End-to-end SPIFFE/SPIRE STRICT mTLS verification PASSED!"
+log "8. Verifying Post-Quantum TLS 1.3 (X25519MLKEM768) across K3s API, HTTPS Ingress (:8443), and East-West Mesh mTLS"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+INGRESS_CA="${ROOT_DIR}/.state/lab-ingress-ca.crt"
+
+# 8a. K3s API server PQC handshake
+K3S_GROUP="$(echo | openssl s_client -connect 127.0.0.1:6550 -groups X25519MLKEM768 -brief 2>&1 | grep 'Negotiated TLS1.3 group' || true)"
+echo "  [K3s API :6550] ${K3S_GROUP}"
+echo "$K3S_GROUP" | grep -q "X25519MLKEM768"
+
+# 8b. Istio HTTPS Ingress (:8443) PQC handshake + verified HTTP 200
+if [[ ! -r "$INGRESS_CA" ]]; then
+  echo "ERROR: Missing Lab Ingress CA at ${INGRESS_CA}" >&2
+  exit 1
+fi
+INGRESS_TLS="$(echo | openssl s_client -connect 127.0.0.1:8443 -servername app.lab.localhost -CAfile "$INGRESS_CA" -groups X25519MLKEM768 -brief 2>&1 || true)"
+echo "$INGRESS_TLS" | grep -E 'Protocol version:|Negotiated TLS1.3 group:|Verification:' | sed 's/^/  [Ingress :8443] /'
+echo "$INGRESS_TLS" | grep -q "Negotiated TLS1.3 group: X25519MLKEM768"
+
+HTTPS_CODE="$(curl -fsS --cacert "$INGRESS_CA" --resolve app.lab.localhost:8443:127.0.0.1 -o /dev/null -w '%{http_code}' https://app.lab.localhost:8443/productpage)"
+if [[ "$HTTPS_CODE" != "200" ]]; then
+  echo "ERROR: HTTPS PQC ingress returned HTTP ${HTTPS_CODE}" >&2
+  exit 1
+fi
+echo "  [OK] HTTPS PQC Ingress (https://app.lab.localhost:8443/productpage) -> HTTP 200 (CA-verified, TLS 1.3 + X25519MLKEM768)"
+
+# 8c. SPIRE P-384 SVID check on productpage
+PROD_POD="$(kubectl get pod -n demo-app -l app=productpage -o jsonpath='{.items[0].metadata.name}')"
+SVID_CURVE="$(istioctl proxy-config secret "${PROD_POD}.demo-app" -o json \
+  | python3 -c 'import json,base64,subprocess,sys; d=json.load(sys.stdin); s=[x for x in d["dynamicActiveSecrets"] if x["name"]=="default"][0]; cert=base64.b64decode(s["secret"]["tlsCertificate"]["certificateChain"]["inlineBytes"]); out=subprocess.check_output(["openssl","x509","-text","-noout"], input=cert).decode(); print("\n".join(l.strip() for l in out.splitlines() if "ASN1 OID:" in l or "Public-Key:" in l or "Issuer:" in l))')"
+echo "$SVID_CURVE" | sed 's/^/  [SPIRE SVID] /'
+echo "$SVID_CURVE" | grep -q "secp384r1"
+
+# 8d. East-West Envoy sidecar PQC curve stats + Grafana PQC dashboard
+PQC_HANDSHAKES="$(kubectl exec -n demo-app "$PROD_POD" -c istio-proxy -- curl -fsS http://127.0.0.1:15000/stats/prometheus | grep 'ssl_curves_X25519MLKEM768' | awk '{s+=$2} END {print s+0}')"
+echo "  [East-West Envoy] demo-app/productpage ssl_curves_X25519MLKEM768 handshakes: ${PQC_HANDSHAKES}"
+if [[ "${PQC_HANDSHAKES:-0}" -le 0 ]]; then
+  echo "ERROR: Expected >0 east-west X25519MLKEM768 handshakes on productpage sidecar" >&2
+  exit 1
+fi
+
+curl -fsS --user "admin:${GRAFANA_PASS}" http://grafana.lab.localhost:8080/api/dashboards/uid/pqc-tls-overview \
+  | python3 -c 'import json, sys; d=json.load(sys.stdin); print("  Dashboard loaded:", d["dashboard"]["title"])'
+
+log "End-to-end SPIFFE/SPIRE STRICT mTLS + Post-Quantum TLS 1.3 (X25519MLKEM768) verification PASSED!"

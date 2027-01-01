@@ -6,3 +6,9 @@ observabilityNamespace: observability
 headlampNamespace: headlamp
 argocdNamespace: argocd
 demoAppNamespace: demo-app
+pqcMode: hybrid
+pqcEcdhCurves:
+  - X25519MLKEM768
+  - X25519
+  - P-384
+chartHash: ""

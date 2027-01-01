@@ -38,6 +38,24 @@ variable "k3d_http_port" {
   default     = 8080
 }
 
+variable "k3d_https_port" {
+  description = "Host HTTPS port of the k3d Istio Ingress Gateway (TLS 1.3 + X25519MLKEM768)."
+  type        = number
+  default     = 8443
+}
+
+variable "enable_pqc_https_remote_write" {
+  description = "Send cross-cluster Prometheus remote-write over HTTPS (:8443, TLS 1.3 + X25519MLKEM768) trusting k3d_ingress_ca_cert_path."
+  type        = bool
+  default     = true
+}
+
+variable "k3d_ingress_ca_cert_path" {
+  description = "Path to the exported Lab Ingress CA certificate (.state/lab-ingress-ca.crt) for HTTPS remote-write verification."
+  type        = string
+  default     = ""
+}
+
 variable "domain" {
   description = "Base lab domain on the k3d Istio Ingress Gateway."
   type        = string

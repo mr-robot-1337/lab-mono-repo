@@ -56,7 +56,9 @@ lab-mono-repo/
 ├── .betterleaks.toml               # Betterleaks secret & hardcoded-password detection rules
 ├── .githooks/
 │   └── pre-commit                  # Blocks commits containing passwords, tokens, or API keys
-├── docs/screenshots/               # Live screenshots of every component (k3d lab + hybrid KubeVirt stack)
+├── docs/
+│   ├── plans/post-quantum-encryption.md # Phased Post-Quantum TLS 1.3 (X25519MLKEM768) & SPIRE P-384/ML-DSA plan
+│   └── screenshots/                     # Live screenshots of every component (k3d lab + hybrid KubeVirt stack)
 ├── scripts/
 │   ├── install-tools.sh            # Fallback standalone CLI installer
 │   ├── scan-secrets.sh             # Runs betterleaks config check, fs/git scans, and negative self-test
@@ -449,17 +451,19 @@ k9s
 
 ### Local Access URLs
 
-`*.localhost` resolves to `127.0.0.1` automatically on modern Linux/browsers (RFC 6761)—no `/etc/hosts` changes needed:
+`*.localhost` resolves to `127.0.0.1` automatically on modern Linux/browsers (RFC 6761)—no `/etc/hosts` changes needed. All routes are available over **HTTP (`:8080`)** and **Post-Quantum HTTPS (`:8443`, TLS 1.3 + `X25519MLKEM768`, CA at `.state/lab-ingress-ca.crt`)**:
 
-| Service | URL | Credentials |
-| :--- | :--- | :--- |
-| **Grafana** (Metrics, Logs, Traces, Istio Dashboards) | `http://grafana.lab.localhost:8080` | `admin` / `make grafana-password` |
-| **Kiali** (Ambient Service Mesh Graph) | `http://kiali.lab.localhost:8080` | Anonymous (lab mode) |
-| **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | Token via `make headlamp-token` |
-| **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `admin` / `make argocd-password` |
-| **Tornjak** (SPIRE Identity Management UI) | `http://tornjak.lab.localhost:8080` | None (lab mode; API at `tornjak-api.lab.localhost:8080`) |
-| **KubeVirt Manager** (Hybrid KVM VM UI, opt-in) | `http://kubevirt.lab.localhost:8080` | None (enabled via `make kvm-up`; direct URL `http://192.168.124.11:30080`) |
-| **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | None |
+| Service | HTTP URL (`:8080`) | PQC HTTPS URL (`:8443`) | Credentials |
+| :--- | :--- | :--- | :--- |
+| **Grafana** (Metrics, Logs, Traces, PQC & SPIRE Dashboards) | `http://grafana.lab.localhost:8080` | `https://grafana.lab.localhost:8443` | `admin` / `make grafana-password` |
+| **Kiali** (Service Mesh Graph) | `http://kiali.lab.localhost:8080` | `https://kiali.lab.localhost:8443` | Anonymous (lab mode) |
+| **Headlamp** (Kubernetes Cluster UI) | `http://headlamp.lab.localhost:8080` | `https://headlamp.lab.localhost:8443` | Token via `make headlamp-token` |
+| **Argo CD** (GitOps Controller & UI) | `http://argocd.lab.localhost:8080` | `https://argocd.lab.localhost:8443` | `admin` / `make argocd-password` |
+| **Tornjak** (SPIRE Identity Management UI) | `http://tornjak.lab.localhost:8080` | `https://tornjak.lab.localhost:8443` | None (lab mode; API at `tornjak-api.lab.localhost`) |
+| **KubeVirt Manager** (Hybrid KVM VM UI, opt-in) | `http://kubevirt.lab.localhost:8080` | `https://kubevirt.lab.localhost:8443` | None (enabled via `make kvm-up`; direct `http://192.168.124.11:30080`) |
+| **Bookinfo Demo App** | `http://app.lab.localhost:8080/productpage` | `https://app.lab.localhost:8443/productpage` | None |
+
+*(See [docs/plans/post-quantum-encryption.md](docs/plans/post-quantum-encryption.md) for the full Post-Quantum TLS 1.3 `X25519MLKEM768` and SPIRE P-384 / FIPS 204 `ML-DSA` architecture and verification commands.)*
 
 ### Remote Access via SSH / VS Code Remote - SSH
 

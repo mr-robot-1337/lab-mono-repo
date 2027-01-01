@@ -10,8 +10,8 @@ run "enforces_strict_mtls_and_spiffe_trust_domain" {
   }
 
   assert {
-    condition     = strcontains(helm_release.mesh_security.values[0], "STRICT") && strcontains(helm_release.mesh_security.values[0], "lab.local")
-    error_message = "mesh-security must enforce STRICT mTLS with trustDomain=lab.local."
+    condition     = strcontains(helm_release.mesh_security.values[0], "STRICT") && strcontains(helm_release.mesh_security.values[0], "lab.local") && strcontains(helm_release.mesh_security.values[0], "X25519MLKEM768")
+    error_message = "mesh-security must enforce STRICT mTLS with trustDomain=lab.local and X25519MLKEM768 PQC curves."
   }
 
   assert {
@@ -28,4 +28,14 @@ run "rejects_invalid_mtls_mode" {
   }
 
   expect_failures = [var.mtls_mode]
+}
+
+run "rejects_invalid_pqc_mode" {
+  command = plan
+
+  variables {
+    pqc_mode = "legacy"
+  }
+
+  expect_failures = [var.pqc_mode]
 }

@@ -90,3 +90,26 @@ variable "tracing_sampling_percentage" {
     error_message = "tracing_sampling_percentage must be between 0 and 100."
   }
 }
+
+variable "pqc_mode" {
+  description = "Post-quantum TLS 1.3 key exchange mode: 'off', 'hybrid' (X25519MLKEM768 + classical fallback), or 'strict' (X25519MLKEM768 only)."
+  type        = string
+  default     = "hybrid"
+
+  validation {
+    condition     = contains(["off", "hybrid", "strict"], var.pqc_mode)
+    error_message = "pqc_mode must be one of 'off', 'hybrid', or 'strict'."
+  }
+}
+
+variable "enable_https" {
+  description = "Enable HTTPS (:443 -> host :8443) TLS 1.3 listener on the shared Istio Ingress Gateway with a generated P-384 lab CA."
+  type        = bool
+  default     = true
+}
+
+variable "state_dir" {
+  description = "Directory where the public lab ingress CA certificate (lab-ingress-ca.crt) is exported."
+  type        = string
+  default     = "/tmp"
+}

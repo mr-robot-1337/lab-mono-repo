@@ -62,4 +62,5 @@ inputs = {
   istio_namespace = dependency.istio.outputs.namespace
   trust_domain    = values.trust_domain
   mtls_mode       = values.mtls_mode
+  pqc_mode        = values.pqc_mode
 }

@@ -4,6 +4,7 @@ locals {
   trust_domain  = "lab.local"
   istio_version = "1.32.2"
   mesh_mode     = "sidecar"
+  pqc_mode      = "hybrid"
 }
 
 unit "cluster" {
@@ -43,6 +44,9 @@ unit "spire" {
     trust_domain     = local.trust_domain
     enable_tornjak   = true
     domain           = local.domain
+    ca_key_type      = "ec-p384"
+    svid_key_type    = "ec-p384"
+    persistence_type = "pvc"
   }
 }
 
@@ -64,6 +68,8 @@ unit "istio_ambient" {
     tempo_otlp_service          = "tempo.observability.svc.cluster.local"
     tempo_otlp_port             = 4317
     tracing_sampling_percentage = 100
+    pqc_mode                    = local.pqc_mode
+    enable_https                = true
   }
 }
 
@@ -148,5 +154,6 @@ unit "mesh_security" {
     demo_app_path      = "../50-demo-app"
     trust_domain       = local.trust_domain
     mtls_mode          = "STRICT"
+    pqc_mode           = local.pqc_mode
   }
 }

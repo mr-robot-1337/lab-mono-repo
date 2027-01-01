@@ -67,7 +67,12 @@ resource "helm_release" "spire" {
         }
       }
       "spire-server" = {
-        persistence = {
+        caKeyType  = var.ca_key_type
+        jwtKeyType = startswith(var.ca_key_type, "ml-dsa") ? "ec-p384" : var.ca_key_type
+        persistence = var.persistence_type == "pvc" ? {
+          type = "pvc"
+          size = "1Gi"
+          } : {
           type = "emptyDir"
         }
         telemetry = {
@@ -107,6 +112,8 @@ resource "helm_release" "spire" {
         }
       }
       "spire-agent" = {
+        agentSVIDKeyType        = var.svid_key_type
+        workloadX509SVIDKeyType = var.svid_key_type
         telemetry = {
           prometheus = {
             enabled = true

@@ -49,15 +49,17 @@ unit "kvm_bridge" {
   path   = "20-kvm-bridge"
 
   values = {
-    kvm_cluster_path        = "../00-kvm-cluster"
-    kubevirt_path           = "../10-kubevirt"
-    kvm_cluster_name        = "local-kvm"
-    k3d_http_port           = 8080
-    domain                  = local.domain
-    trust_domain            = local.trust_domain
-    istio_namespace         = "istio-system"
-    gateway_name            = "istio-ingress"
-    argocd_namespace        = "argocd"
-    observability_namespace = "observability"
+    kvm_cluster_path              = "../00-kvm-cluster"
+    kubevirt_path                 = "../10-kubevirt"
+    kvm_cluster_name              = "local-kvm"
+    k3d_http_port                 = 8080
+    k3d_https_port                = 8443
+    enable_pqc_https_remote_write = true
+    domain                        = local.domain
+    trust_domain                  = local.trust_domain
+    istio_namespace               = "istio-system"
+    gateway_name                  = "istio-ingress"
+    argocd_namespace              = "argocd"
+    observability_namespace       = "observability"
   }
 }

@@ -29,17 +29,20 @@ dependency "kubevirt" {
 }
 
 inputs = {
-  kvm_kubeconfig_path     = dependency.kvm_cluster.outputs.kubeconfig_path
-  k3d_kubeconfig_path     = "${include.root.locals.repo_root}/.state/kubeconfig-local.yaml"
-  kvm_cluster_name        = values.kvm_cluster_name
-  kvm_server_ip           = dependency.kvm_cluster.outputs.server_ip
-  kvm_gateway_ip          = dependency.kvm_cluster.outputs.gateway_ip
-  kvm_ui_node_port        = dependency.kubevirt.outputs.ui_node_port
-  k3d_http_port           = values.k3d_http_port
-  domain                  = values.domain
-  trust_domain            = values.trust_domain
-  istio_namespace         = values.istio_namespace
-  gateway_name            = values.gateway_name
-  argocd_namespace        = values.argocd_namespace
-  observability_namespace = values.observability_namespace
+  kvm_kubeconfig_path           = dependency.kvm_cluster.outputs.kubeconfig_path
+  k3d_kubeconfig_path           = "${include.root.locals.repo_root}/.state/kubeconfig-local.yaml"
+  k3d_ingress_ca_cert_path      = "${include.root.locals.repo_root}/.state/lab-ingress-ca.crt"
+  kvm_cluster_name              = values.kvm_cluster_name
+  kvm_server_ip                 = dependency.kvm_cluster.outputs.server_ip
+  kvm_gateway_ip                = dependency.kvm_cluster.outputs.gateway_ip
+  kvm_ui_node_port              = dependency.kubevirt.outputs.ui_node_port
+  k3d_http_port                 = values.k3d_http_port
+  k3d_https_port                = values.k3d_https_port
+  enable_pqc_https_remote_write = values.enable_pqc_https_remote_write
+  domain                        = values.domain
+  trust_domain                  = values.trust_domain
+  istio_namespace               = values.istio_namespace
+  gateway_name                  = values.gateway_name
+  argocd_namespace              = values.argocd_namespace
+  observability_namespace       = values.observability_namespace
 }
