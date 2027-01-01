@@ -57,14 +57,15 @@ down: ## Fast local teardown (~3s): delete the k3d cluster and reset local Terra
 	else \
 		echo "k3d cluster 'local' not running."; \
 	fi
-	@rm -rf .state .tfstate
+	@rm -rf .state/k3d-local.yaml $(KUBECONFIG_PATH) .tfstate/local
 
 down-graceful: stack-generate ## Full reverse-DAG Terragrunt destroy across all units (slower; tests Terraform destroy paths)
 	@cd $(STACK_DIR) && terragrunt stack run destroy --non-interactive
 
-clean: ## Remove generated Terragrunt stack cache and local state
+clean: ## Remove generated Terragrunt stack caches and local k3d state (preserves live/local-kvm state)
 	@cd $(STACK_DIR) && terragrunt stack clean || true
-	@rm -rf .state .tfstate live/local/.terragrunt-stack
+	@cd $(KVM_STACK_DIR) && terragrunt stack clean || true
+	@rm -rf .state/k3d-local.yaml $(KUBECONFIG_PATH) .tfstate/local live/local/.terragrunt-stack live/local-kvm/.terragrunt-stack
 
 status: ## Show cluster nodes, pods, gateways, and ambient workloads
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl get nodes -o wide

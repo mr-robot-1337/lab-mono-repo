@@ -464,7 +464,9 @@ Keep your rootless Docker `k3d` lab (`live/local/`) untouched while running a de
    sudo usermod -aG libvirt "$USER"
    sudo systemctl enable --now virtqemud.socket virtnetworkd.socket virtstoraged.socket virtnodedevd.socket virtnwfilterd.socket virtsecretd.socket
    newgrp libvirt
-   # If system Docker set iptables-legacy FORWARD to DROP, allow libvirt virbr+ forwarding:
+   # If system Docker set iptables-legacy FORWARD to DROP, allow libvirt virbr+ forwarding
+   # (non-persistent across reboots; if you only use rootless Docker, you can instead run:
+   #  sudo systemctl disable --now docker.service docker.socket):
    sudo iptables-legacy -I FORWARD -i virbr+ -j ACCEPT
    sudo iptables-legacy -I FORWARD -o virbr+ -j ACCEPT
    ```
@@ -528,5 +530,9 @@ export KUBECONFIG=/home/andy/lab-mono-repo/.state/kubeconfig-kvm.yaml
 
 - **`failed to find cpu cgroup (v2)` on Rootless Docker**: Ensure `/etc/systemd/system/user@.service.d/delegate.conf` sets `Delegate=cpu cpuset io memory pids`, then run `sudo systemctl daemon-reload && systemctl --user daemon-reexec && systemctl --user restart docker.service`.
 - **`open /dev/kmsg: operation not permitted`**: Already handled automatically by `enable_rootless_mode = true` in `modules/k3d-cluster` (sets `--kubelet-arg=feature-gates=KubeletInUserNamespace=true` on all k3d nodes).
+- **Pods on one k3d node stuck in `Init:1/2` or `CrashLoopBackOff` with `lookup ...: i/o timeout` on Rootless Docker**: Under rootless Docker on newer kernels (e.g. Linux 7.x), `br_netfilter` does not hook L2 bridged packets on `cni0` inside the non-init container network namespace, so same-node Pod-to-ClusterIP return traffic (such as CoreDNS, `kubernetes.default.svc`, or `istiod`) bypasses `conntrack` and times out. Already handled automatically by `enable_rootless_mode = true` in `modules/k3d-cluster` (sets `--kube-proxy-arg=masquerade-all=true` on all k3d nodes).
+- **`make test` fails with `An argument named "override_during" is not expected here`**: Terragrunt v1.x defaults to `tofu` when OpenTofu is on `PATH`, and OpenTofu does not support Terraform's `override_during = plan` test syntax. Handled automatically by `terraform_binary = "terraform"` in `live/root.hcl`.
+- **`make kvm-up` stalls in `wait_for_k3s` (K3s never installs inside `lab-kvm-node-1`)**: System `docker.service` sets `iptables-legacy` `FORWARD` policy to `DROP` while `virtnetworkd` manages NAT in `nftables`, causing outbound `curl https://get.k3s.io` from the VMs to time out. Re-apply `sudo iptables-legacy -I FORWARD -i virbr+ -j ACCEPT && sudo iptables-legacy -I FORWARD -o virbr+ -j ACCEPT` after reboot (or disable rootful Docker with `sudo systemctl disable --now docker.service docker.socket` if you only use rootless Docker), then run `make kvm-down && make kvm-up`.
+- **`make kvm-up` fails with `pool 'lab-kvm' already exists` or `network 'lab-kvm' already exists`**: `make down` and `make clean` are scoped to `live/local` so they preserve `.tfstate/local-kvm`. If libvirt objects were orphaned without matching Terraform state, remove the `lab-kvm-node-*` domains, `lab-kvm` pool/volumes, and `lab-kvm` network with `virsh -c qemu:///system`, then re-run `make kvm-up`.
 - **`*.lab.localhost` fails to resolve on older `systemd-resolved` / minimal shells**: Test with `curl --resolve grafana.lab.localhost:8080:127.0.0.1 http://grafana.lab.localhost:8080/api/health` or add `127.0.0.1 grafana.lab.localhost kiali.lab.localhost app.lab.localhost` to `/etc/hosts`.
 - **Istio Helm chart pull issues**: `modules/istio-ambient` uses Istio's official OCI registry (`oci://ghcr.io/istio/release/charts`) to avoid legacy GCS bucket `index.yaml` issues.
