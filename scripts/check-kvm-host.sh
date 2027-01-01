@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH="$PATH:/usr/sbin:/sbin"
+
 # Host preflight check for Hybrid KVM / libvirt networking (system Docker vs libvirt nftables).
 # Modes:
 #   --mode warn      Non-fatal advisory check (used by 'make test')
@@ -100,11 +102,13 @@ if [[ "$MODE" == "preflight" ]]; then
     echo "  Start libvirt first (e.g. sudo systemctl enable --now virtqemud.socket virtnetworkd.socket virtstoraged.socket)." >&2
     exit 1
   fi
-  ip_fwd=$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo 0)
-  if [[ "$ip_fwd" != "1" ]]; then
-    echo "ERROR: Host net.ipv4.ip_forward=${ip_fwd} (must be 1 for libvirt NAT networking)." >&2
-    echo "  Fix: sudo sysctl -w net.ipv4.ip_forward=1" >&2
-    exit 1
+  if [[ -r /proc/sys/net/ipv4/ip_forward ]]; then
+    ip_fwd=$(cat /proc/sys/net/ipv4/ip_forward)
+  else
+    ip_fwd=$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo "")
+  fi
+  if [[ "$ip_fwd" == "0" ]]; then
+    echo "WARN: Host net.ipv4.ip_forward=0 (virtnetworkd normally enables this when starting the NAT network; if VMs lack internet, run: sudo sysctl -w net.ipv4.ip_forward=1)." >&2
   fi
 fi
 
