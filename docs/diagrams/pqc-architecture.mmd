@@ -1,0 +1,14 @@
+flowchart TD
+    CLIENT["Client: Browser / curl 8.23 / OpenSSL 3.5.3"]
+    GW["istio-ingress Gateway\nEnvoy 1.32.2 + SPIRE SDS"]
+    SPIRE["SPIRE 1.17.0 CA (1Gi PVC)\nECDSA P-384 / Opt-in ML-DSA-65"]
+    MESH["East-West Mesh Sidecars\nBookinfo, Grafana, Kiali, Argo CD, Headlamp"]
+    KVM["local-kvm Grafana Alloy\nKubeVirt Metrics"]
+    PROM["Prometheus + Grafana\nPQC TLS Overview Dashboard"]
+
+    CLIENT -- "HTTPS :8443 (TLS 1.3 + X25519MLKEM768)" --> GW
+    KVM -- "HTTPS :8443 (TLS 1.3 + X25519MLKEM768)" --> GW
+    GW -- "STRICT mTLS (TLS 1.3 + X25519MLKEM768)" --> MESH
+    SPIRE -. "csi.spiffe.io SDS (P-384 SVIDs)" .-> GW
+    SPIRE -. "csi.spiffe.io SDS (P-384 SVIDs)" .-> MESH
+    MESH -. "Envoy SSL metrics (X25519MLKEM768)" .-> PROM

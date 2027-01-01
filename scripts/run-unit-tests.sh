@@ -95,7 +95,26 @@ log "5. Validating Terragrunt HCL formatting and running stack-wide validate"
 log "6. Running Betterleaks password & secret scan"
 bash "${ROOT_DIR}/scripts/scan-secrets.sh"
 
-log "7. Testing and running host KVM/libvirt forwarding check (iptables-legacy virbr+)"
+log "7. Checking GitHub-Mobile diagram compatibility (no inline Mermaid blocks in docs; all .mmd pre-rendered to .png)"
+bash -n "${ROOT_DIR}/scripts/render-diagrams.sh"
+inline_mermaid=$(grep -rnE '^```mermaid' "${ROOT_DIR}/README.md" "${ROOT_DIR}/docs" --include='*.md' || true)
+if [[ -n "$inline_mermaid" ]]; then
+  echo "ERROR: Found inline Mermaid code blocks in Markdown (breaks GitHub Mobile app):" >&2
+  echo "$inline_mermaid" >&2
+  echo "Move diagram sources to docs/diagrams/<name>.mmd, run 'make diagrams', and embed the PNG image instead." >&2
+  exit 1
+fi
+for mmd in "${ROOT_DIR}"/docs/diagrams/*.mmd; do
+  [[ -e "$mmd" ]] || continue
+  png="${mmd%.mmd}.png"
+  if [[ ! -s "$png" ]]; then
+    echo "ERROR: Missing pre-rendered diagram ${png} for ${mmd}. Run 'make diagrams'." >&2
+    exit 1
+  fi
+  echo "  -> verified pre-rendered diagram $(basename "$png")"
+done
+
+log "8. Testing and running host KVM/libvirt forwarding check (iptables-legacy virbr+)"
 bash -n "${ROOT_DIR}/scripts/check-kvm-host.sh"
 bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode self-test
 bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode warn

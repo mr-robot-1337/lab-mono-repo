@@ -6,23 +6,9 @@ A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mes
 
 ## Architecture & Monorepo Stack
 
-```mermaid
-flowchart TD
-    U0["00-cluster (k3d / K3s v1.37.4: 1 server + 2 agents)"] --> U1["10-gateway-api (Gateway API v1.7.1 CRDs)"]
-    U0 --> U15["15-spire (SPIRE Server, Agents, CSI Driver, ClusterSPIFFEID)"]
-    U1 --> U2["20-istio-ambient (Istio 1.32.2 Sidecar + SPIRE SDS + Ingress Gateway)"]
-    U15 --> U2
-    U2 --> U3["30-observability (Mesh-enrolled Prometheus, Grafana, Loki, Alloy, Tempo)"]
-    U2 --> U45["45-headlamp (Mesh-enrolled Headlamp UI)"]
-    U2 --> U5["50-demo-app (Mesh-enrolled Bookinfo + Loadgen)"]
-    U3 --> U4["40-kiali (Mesh-enrolled Kiali Topology UI)"]
-    U3 --> U46["46-argocd (Mesh-enrolled Argo CD GitOps)"]
-    U3 --> U60["60-mesh-security (STRICT PeerAuthentication + SPIFFE AuthorizationPolicies)"]
-    U45 --> U60
-    U46 --> U60
-    U5 --> U60
-    U3 -.->|"Metrics / Logs / Traces"| U5
-```
+![Monorepo Architecture Diagram](docs/diagrams/architecture.png)
+
+*(Pre-rendered from [docs/diagrams/architecture.mmd](docs/diagrams/architecture.mmd) via `make diagrams` so it renders cleanly in the GitHub Mobile app and web UI.)*
 
 | Layer | Terragrunt Unit | Terraform Module | Key Components |
 | :--- | :--- | :--- | :--- |
@@ -49,7 +35,8 @@ flowchart TD
 
 ```text
 lab-mono-repo/
-├── Makefile                        # bootstrap, lock, hooks, secrets, test, up/verify/down, kvm-up/kvm-verify/kvm-down
+├── AGENTS.md                       # Workspace rules for AI agents (e.g., pre-rendered diagrams for GitHub Mobile)
+├── Makefile                        # bootstrap, lock, hooks, secrets, diagrams, test, up/verify/down, kvm-*
 ├── mise.toml                       # Pinned CLI versions (k3d, kubectl, helm, terraform, terragrunt, istioctl, betterleaks, k9s, virtctl)
 ├── mise.lock                       # SHA-256 checksums, URLs, and provenance for linux-x64 & linux-arm64
 ├── renovate.json                   # Automated PRs for mise, Terraform providers, Helm charts, K3s, Istio & image digests
@@ -57,6 +44,7 @@ lab-mono-repo/
 ├── .githooks/
 │   └── pre-commit                  # Blocks commits containing passwords, tokens, or API keys
 ├── docs/
+│   ├── diagrams/                        # Mermaid sources (*.mmd) + pre-rendered PNGs (*.png) via `make diagrams`
 │   ├── plans/post-quantum-encryption.md # Phased Post-Quantum TLS 1.3 (X25519MLKEM768) & SPIRE P-384/ML-DSA plan
 │   └── screenshots/                     # Live screenshots of every component (k3d lab + hybrid KubeVirt stack)
 ├── scripts/

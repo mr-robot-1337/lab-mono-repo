@@ -11,7 +11,7 @@ KVM_STACK_DIR := live/local-kvm
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 KVM_KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-kvm.yaml
 
-.PHONY: help bootstrap lock hooks secrets stack-generate test fmt up plan down down-graceful clean status verify urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
+.PHONY: help bootstrap lock hooks secrets diagrams stack-generate test fmt up plan down down-graceful clean status verify urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -34,6 +34,9 @@ hooks: ## Configure Git to use repository pre-commit hooks (.githooks/pre-commit
 
 secrets: ## Run Betterleaks password & secret scan + detection self-test
 	@bash scripts/scan-secrets.sh
+
+diagrams: ## Pre-render docs/diagrams/*.mmd Mermaid sources to GitHub-Mobile-compatible PNGs
+	@bash scripts/render-diagrams.sh
 
 fmt: ## Format Terraform and Terragrunt HCL files
 	@terraform fmt -recursive modules/

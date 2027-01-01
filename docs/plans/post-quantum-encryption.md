@@ -19,15 +19,9 @@ A phased, verifiable roadmap to harden this **K3s + SPIFFE/SPIRE + Istio `STRICT
 
 ## 2. Target Architecture
 
-```mermaid
-flowchart LR
-    CLIENT["Browser / curl 8.23 / OpenSSL 3.5.3"] -->|"HTTPS :8443<br/>TLS 1.3 + X25519MLKEM768"| GW["istio-ingress Gateway<br/>(Envoy 1.32.2 + SPIRE SDS)"]
-    GW -->|"East-West STRICT mTLS<br/>TLS 1.3 + X25519MLKEM768<br/>SPIRE P-384 X.509 SVID"| MESH["Mesh Sidecars<br/>(Bookinfo, Grafana, Kiali, Argo CD, Headlamp)"]
-    SPIRE["SPIRE 1.17.0 CA (PVC)<br/>(ECDSA P-384 / Opt-in ML-DSA-65)"] -.->|"csi.spiffe.io SDS"| GW
-    SPIRE -.->|"csi.spiffe.io SDS"| MESH
-    KVM["local-kvm Alloy<br/>(KubeVirt Metrics)"] -->|"HTTPS :8443<br/>TLS 1.3 + X25519MLKEM768"| GW
-    MESH -.->|"envoy_ssl_curves_X25519MLKEM768"| PROM["Prometheus + Grafana<br/>PQC TLS Overview Dashboard"]
-```
+![Post-Quantum TLS Architecture Diagram](../diagrams/pqc-architecture.png)
+
+*(Pre-rendered from [docs/diagrams/pqc-architecture.mmd](../diagrams/pqc-architecture.mmd) via `make diagrams` for GitHub Mobile compatibility.)*
 
 ---
 
