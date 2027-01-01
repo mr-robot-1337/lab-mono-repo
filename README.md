@@ -1,6 +1,6 @@
 # K3s + SPIFFE/SPIRE + Istio STRICT mTLS + Grafana LGTM Lab (Terraform & Terragrunt Stack Monorepo)
 
-A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh, observability, and virtualization lab built on **k3s (via k3d)**, **SPIFFE / SPIRE** (native Envoy SDS workload attestation via `csi.spiffe.io`), **Istio `STRICT` mTLS + SPIFFE `AuthorizationPolicy`**, and the full **Grafana LGTM + Kiali + Headlamp + Argo CD + Tornjak** stack—plus an optional **2-node libvirt/QEMU Nested KVM native K3s + KubeVirt `v1.10.0`** stack bridged into Argo CD, Grafana, and Istio Gateway—orchestrated end-to-end as **Terraform + Terragrunt Stacks** (`10` core units + `3` hybrid KVM units) with `29` native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
+A zero-cloud-cost, production-structured local Kubernetes zero-trust service-mesh, post-quantum TLS, observability, and virtualization lab built on **k3s (via k3d)**, **SPIFFE / SPIRE `1.17.0`** (`ECDSA P-384` persistent PVC CA + opt-in FIPS 204 `ML-DSA-65`, native Envoy SDS via `csi.spiffe.io`), **Istio `1.32.2` `STRICT` mTLS + Post-Quantum Hybrid TLS 1.3 (`X25519MLKEM768`) + SPIFFE `AuthorizationPolicy`**, and the full **Grafana LGTM + Kiali + Headlamp + Argo CD + Tornjak** stack—plus an optional **2-node libvirt/QEMU Nested KVM native K3s + KubeVirt `v1.10.0`** stack bridged over HTTPS PQC into Argo CD, Grafana, and Istio Gateway—orchestrated end-to-end as **Terraform + Terragrunt Stacks** (`10` core units + `3` hybrid KVM units) with `33` native module unit tests, `mise` lockfile pinning, and `betterleaks` secret scanning.
 
 ---
 
@@ -28,14 +28,14 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Cluster** | `00-cluster` | `modules/k3d-cluster` | 3-node K3s `v1.37.4` via `k3d` (Traefik disabled, Rootless Docker `KubeletInUserNamespace`, ports `8080`/`8443`) |
 | **Gateway API** | `10-gateway-api` | `modules/gateway-api-crds` | Kubernetes Gateway API `v1.7.1` standard CRDs (`Gateway`, `HTTPRoute`) |
-| **Identity Plane** | `15-spire` | `modules/spire` | Hardened SPIRE Server, Agent DaemonSet (`k8s_psat`), Controller Manager, SPIFFE CSI Driver (`csi.spiffe.io`), `ClusterSPIFFEID` (`trustDomain: lab.local`), and **Tornjak** SPIRE UI/API |
-| **Service Mesh** | `20-istio-ambient` | `modules/istio-ambient` | Istio `1.32.2` Sidecar + native SPIRE SDS (`csi.spiffe.io` on every Envoy sidecar and `istio-ingress` Gateway via `parametersRef`), OTLP `Telemetry` |
-| **Observability** | `30-observability` | `modules/observability` | Mesh-enrolled `kube-prometheus-stack`, `Loki`, `Grafana Alloy`, `Tempo`, SPIRE `PodMonitor`s, and SPIFFE/SPIRE Grafana dashboard |
+| **Identity Plane** | `15-spire` | `modules/spire` | Hardened SPIRE `1.17.0` Server (`ec-p384` CA/SVIDs, `1Gi` PVC persistence, opt-in `ml-dsa-65`), Agent DaemonSet (`k8s_psat`), Controller Manager, SPIFFE CSI Driver (`csi.spiffe.io`), `ClusterSPIFFEID` (`lab.local`), and **Tornjak** UI/API |
+| **Service Mesh** | `20-istio-ambient` | `modules/istio-ambient` | Istio `1.32.2` Sidecar + native SPIRE SDS (`csi.spiffe.io`), **TLS 1.3 + `X25519MLKEM768`**, ECDSA P-384 Lab Ingress CA + HTTPS `:8443` Gateway, Envoy SSL curve stats, OTLP `Telemetry` |
+| **Observability** | `30-observability` | `modules/observability` | Mesh-enrolled `kube-prometheus-stack` (`2d`/`2GB` cap), `Loki` (`48h` compactor retention), `Grafana Alloy`, `Tempo` (`24h`), SPIRE `PodMonitor`s, SPIRE & **PQC TLS (`pqc-tls-overview`)** Grafana dashboards |
 | **Mesh UI** | `40-kiali` | `modules/kiali` | Mesh-enrolled Kiali wired to Prometheus, Tempo, and Grafana + `HTTPRoute` |
 | **Cluster UI** | `45-headlamp` | `modules/headlamp` | Mesh-enrolled Headlamp Kubernetes UI + `headlamp-admin` RBAC + `HTTPRoute` |
 | **GitOps** | `46-argocd` | `modules/argocd` | Mesh-enrolled Argo CD (`server.insecure` behind Istio Gateway) + Prometheus `ServiceMonitor`s + `HTTPRoute` |
 | **Demo Workload** | `50-demo-app` | `modules/demo-app` | Mesh-enrolled `demo-app` namespace (Bookinfo + background traffic generator) |
-| **Zero-Trust Policy** | `60-mesh-security` | `modules/mesh-security` | Mesh-wide `PeerAuthentication: STRICT` + explicit SPIFFE-principal (`lab.local/ns/.../sa/...`) `AuthorizationPolicy` rules across all 4 app/platform namespaces |
+| **Zero-Trust Policy** | `60-mesh-security` | `modules/mesh-security` | Mesh-wide `PeerAuthentication: STRICT`, explicit SPIFFE-principal `AuthorizationPolicy` rules across all 4 app/platform namespaces, and `pqc-mtls-curves` `EnvoyFilter` (`TLSv1_3` + `X25519MLKEM768`) |
 
 #### Optional Hybrid KubeVirt Stack (`live/local-kvm/`)
 
@@ -467,17 +467,51 @@ k9s
 
 ### Remote Access via SSH / VS Code Remote - SSH
 
-If the lab runs on a remote Linux host, forward port `8080` (shared by all `*.lab.localhost` routes):
+If the lab runs on a remote Linux host, forward ports `8080` (HTTP) and `8443` (PQC HTTPS):
 
-- **VS Code Remote - SSH**: Open the **Ports** panel → **Forward a Port** → `8080`, then open the `http://*.lab.localhost:8080` URLs directly in your local browser.
+- **VS Code Remote - SSH**: Open the **Ports** panel → **Forward a Port** → `8080` and `8443`, then open the `http://*.lab.localhost:8080` or `https://*.lab.localhost:8443` URLs directly in your local browser.
 - **Persistent `~/.ssh/config`** (auto-forwards for both VS Code and terminal SSH):
   ```sshconfig
   Host lab-server
     HostName <remote-host-or-ip>
     User <your-user>
     LocalForward 8080 127.0.0.1:8080
+    LocalForward 8443 127.0.0.1:8443
     LocalForward 6550 127.0.0.1:6550
   ```
+
+### Post-Quantum Cryptography (PQC) — TLS 1.3 `X25519MLKEM768` & SPIRE `P-384`
+
+The lab defends against **Harvest Now, Decrypt Later (HNDL)** attacks across control-plane, ingress, east-west service mesh, and cross-cluster traffic using NIST **FIPS 203 (`ML-KEM-768`)** hybrid key exchange (`X25519MLKEM768`) with **TLS 1.3** enforced everywhere (full architecture in [docs/plans/post-quantum-encryption.md](docs/plans/post-quantum-encryption.md)):
+
+- **K3s API Servers (`:6550` & KVM `:6443`)**: Native Go `crypto/tls` negotiates `TLSv1.3` + `X25519MLKEM768`.
+- **North-South HTTPS Ingress (`:8443`)**: `istio-ingress` terminates TLS 1.3 with an ECDSA P-384 wildcard `*.lab.localhost` certificate (public CA exported to `.state/lab-ingress-ca.crt`) and prefers `X25519MLKEM768`.
+- **East-West Mesh mTLS**: Istio `meshConfig` (`TLSV1_3` + `tlsDefaults.ecdhCurves`) plus `EnvoyFilter/pqc-mtls-curves` enforce `TLSv1_3` + `X25519MLKEM768` on every Envoy sidecar mTLS connection (`TLSv1.2` = `0`).
+- **SPIRE `1.17.0` Identity Plane**: Uses **`ec-p384`** CA and workload X.509-SVIDs persisted on a `1Gi` PVC (`spire-data-spire-server-0`), with validated opt-in support for FIPS 204 **`ml-dsa-65` / `ml-dsa-87`** (`ca_key_type` / `svid_key_type`).
+- **Cross-Cluster Hybrid KVM Metrics**: `alloy-kvm` remote-writes `kubevirt_*` metrics to `https://prometheus-write.lab.localhost:8443/api/v1/write` over TLS 1.3 + `X25519MLKEM768` trusting the mounted Lab Ingress CA.
+- **Grafana PQC Telemetry**: Open `https://grafana.lab.localhost:8443/d/pqc-tls-overview` (`Post-Quantum TLS (X25519MLKEM768) & Crypto Agility Overview`) to monitor PQC adoption share, handshake rates, and `TLSv1.2` regressions.
+
+#### Verifying PQC From the CLI (Requires OpenSSL 3.5+ / curl 8.x)
+
+```bash
+# 1. Verify North-South HTTPS Ingress negotiates TLS 1.3 + X25519MLKEM768
+echo | openssl s_client -connect 127.0.0.1:8443 -servername app.lab.localhost \
+  -CAfile .state/lab-ingress-ca.crt -groups X25519MLKEM768 -brief
+
+# 2. CA-verified HTTPS request against Bookinfo
+curl --cacert .state/lab-ingress-ca.crt https://app.lab.localhost:8443/productpage -o /dev/null -w '%{http_code}\n'
+
+# 3. Inspect live east-west Envoy sidecar X25519MLKEM768 counters
+eval "$(make kubeconfig)"
+POD=$(kubectl -n demo-app get pod -l app=productpage -o jsonpath='{.items[0].metadata.name}')
+kubectl -n demo-app exec "$POD" -c istio-proxy -- \
+  curl -fsS http://127.0.0.1:15000/stats/prometheus | grep -E 'ssl_curves_|ssl_versions_' | grep -v '^#'
+
+# 4. Run full automated PQC + SPIRE + STRICT mTLS checks
+make verify
+```
+
+*(Modes: `pqc_mode` in `live/local/terragrunt.stack.hcl` defaults to `"hybrid"` (`X25519MLKEM768`, `X25519`, `P-384`); switch to `"strict"` to restrict to `X25519MLKEM768` only and reject classical-only clients.)*
 
 ### Optional Hybrid KubeVirt Stack (`live/local-kvm/` — Native K3s in 2 Libvirt VMs)
 
