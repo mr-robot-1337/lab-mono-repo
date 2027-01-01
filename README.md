@@ -52,9 +52,12 @@ lab-mono-repo/
 ├── scripts/
 │   ├── install-tools.sh            # Fallback standalone CLI installer
 │   ├── scan-secrets.sh             # Runs betterleaks config check, fs/git scans, and negative self-test
-│   ├── run-unit-tests.sh           # Runs terraform test (15 modules), helm lint/template (11 charts), stack validate, betterleaks
+│   ├── run-unit-tests.sh           # Runs terraform test (15 modules), helm lint/template (11 charts), stack validate, betterleaks, E2E lint
+│   ├── run-e2e.sh                  # Runs containerized Playwright browser E2E tests over CA-verified PQC HTTPS (:8443)
 │   ├── verify-lab.sh               # Live end-to-end k3d cluster, SPIRE SVID, STRICT mTLS, PQC, Trivy Operator, HTTP, and LGTM checks
 │   └── verify-kvm.sh               # Live end-to-end Nested KVM, live VM migration, Tetragon eBPF, KubeVirt UI, Argo CD, and Grafana checks
+├── tests/
+│   └── e2e/                        # Playwright E2E suite (6 spec files: ingress/auth, Grafana, Kiali/Tornjak, Trivy/Tetragon, KubeVirt, screenshots)
 ├── modules/                        # 15 reusable Terraform modules + native tests/*.tftest.hcl
 │   ├── k3d-cluster/
 │   ├── gateway-api-crds/
@@ -427,6 +430,12 @@ make up
 # 3. Verify nodes, SPIRE SVIDs, STRICT mTLS, PQC TLS 1.3, Trivy Operator, HTTP routes, and live Prometheus/Loki/Tempo data
 make verify
 
+# 3b. Run Playwright browser E2E tests over CA-verified PQC HTTPS (:8443)
+make e2e               # Core k3d browser E2E suite (11 tests -> .state/playwright-report/index.html)
+make e2e-kvm           # Hybrid KVM browser E2E suite (4 tests: KubeVirt Manager, Argo CD multi-cluster, Tetragon)
+make e2e-all           # Full 15-test browser E2E suite (core + hybrid KVM)
+make screenshots       # Refresh README screenshots from live clusters via Playwright
+
 # 4. Inspect cluster resources, local URLs, and retrieve lab credentials from Kubernetes Secrets
 make status
 make urls
@@ -550,6 +559,21 @@ kubectl -n kube-system get ds tetragon && kubectl get tracingpolicy
 kubectl run tetragon-probe --rm -i --restart=Never --image=busybox:1.36 -- head -n 1 /etc/shadow
 kubectl -n kube-system logs -l app.kubernetes.io/name=tetragon -c export-stdout --tail=50 | grep -i shadow
 ```
+
+### Playwright Browser End-to-End Tests (`tests/e2e/`)
+
+The repository ships a containerized **Playwright + pytest** browser E2E suite (`tests/e2e/`) built on `mcr.microsoft.com/playwright/python` so it runs cleanly on any Linux host without installing Node or host browsers:
+
+- **CA-Verified PQC HTTPS (`:8443`)**: Imports `.state/lab-ingress-ca.crt` into Chromium's NSS trust store and `NODE_EXTRA_CA_CERTS` at runtime (`ignore_https_errors=False`), verifying every UI and API over real TLS 1.3 + `X25519MLKEM768` certificates.
+- **Zero Hardcoded Secrets**: `scripts/run-e2e.sh` fetches Grafana/Argo CD passwords and a short-lived `1h` Headlamp token directly from Kubernetes at runtime.
+- **6 Modular Test Suites**:
+  - `test_01_ingress_and_apps.py` — Bookinfo HTTPS/HTTP smoke, Tornjak UI, Headlamp token login (3 Ready nodes), and Argo CD auth.
+  - `test_02_grafana_dashboards.py` — Zero-error assertions on `pqc-tls-overview` (`100%` PQC, `0` TLS 1.2), `spire-mtls-lab`, `security-posture-lab`, and Loki/Tempo Explore datasources.
+  - `test_03_zero_trust_mesh.py` — Tornjak SPIRE `k8s_psat` agents & workload entries + Kiali v2 `demo-app` workloads (`istioSidecar=true`, `isSpireManaged=true`) & mesh graph.
+  - `test_04_security_posture.py` — Trivy Operator CVE/ConfigAudit metrics & Headlamp CRDs + (`@kvm`) Tetragon `TracingPolicy` & eBPF runtime metrics.
+  - `test_05_kubevirt.py` (`@kvm`) — KubeVirt Manager `demo-cirros` VM status, Argo CD `local-kvm` cluster registration, and `kubevirt-hybrid-kvm` Grafana dashboard.
+  - `test_06_screenshots.py` (`@screenshots`) — Repeatable `make screenshots` capture of live dashboards and UIs.
+- **Reports & Failure Artifacts**: Every run generates a self-contained HTML report at `.state/playwright-report/index.html` and saves failure screenshots under `.state/playwright-report/failures/`.
 
 ### Optional Hybrid KubeVirt Stack (`live/local-kvm/` — Native K3s in 2 Libvirt VMs)
 

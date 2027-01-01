@@ -122,4 +122,9 @@ bash -n "${ROOT_DIR}/scripts/check-kvm-host.sh"
 bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode self-test
 bash "${ROOT_DIR}/scripts/check-kvm-host.sh" --mode warn
 
+log "9. Checking Playwright E2E runner and test suite syntax"
+bash -n "${ROOT_DIR}/scripts/run-e2e.sh"
+python3 -m py_compile "${ROOT_DIR}"/tests/e2e/*.py
+echo "  -> verified scripts/run-e2e.sh and $(ls -1 "${ROOT_DIR}"/tests/e2e/*.py | wc -l) Playwright Python modules"
+
 log "All unit tests, secret scans, and static validations PASSED!"
