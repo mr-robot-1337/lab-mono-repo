@@ -103,15 +103,15 @@ variable "persistence_type" {
 }
 
 variable "tornjak_frontend_image_registry" {
-  description = "Container image registry for tornjak-frontend (e.g. 'docker.io' for local k3d imports or 'ghcr.io')."
+  description = "Container image registry for tornjak-frontend (e.g. 'ghcr.io' or 'docker.io' for local k3d imports)."
   type        = string
-  default     = "docker.io"
+  default     = "ghcr.io"
 }
 
 variable "tornjak_frontend_image_repository" {
   description = "Container image repository for tornjak-frontend."
   type        = string
-  default     = "local/tornjak-frontend"
+  default     = "mr-robot-1337/tornjak-frontend"
 }
 
 variable "tornjak_frontend_image_tag" {
@@ -121,7 +121,7 @@ variable "tornjak_frontend_image_tag" {
 }
 
 variable "build_local_tornjak_image" {
-  description = "Build the hardened node:24-alpine tornjak-frontend image locally and import it into the k3d cluster before deploying SPIRE."
+  description = "Optional: build the hardened node:24-alpine tornjak-frontend image locally and import it into the k3d cluster before deploying SPIRE."
   type        = bool
-  default     = true
+  default     = false
 }

@@ -17,6 +17,10 @@ FROM ${UPSTREAM_IMAGE} AS upstream
 
 FROM ${NODE_ALPINE_IMAGE}
 
+LABEL org.opencontainers.image.source="https://github.com/mr-robot-1337/lab-mono-repo" \
+      org.opencontainers.image.description="Hardened Tornjak SPIRE UI frontend rebuilt on Node 24 LTS + Alpine (0 CVEs)" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
 RUN apk upgrade --no-cache \
   && rm -rf \
     /usr/local/lib/node_modules/npm \
