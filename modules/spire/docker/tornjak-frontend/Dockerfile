@@ -10,8 +10,8 @@
 # Compatible with the upstream spire Helm chart's restricted PodSecurityContext:
 #   runAsUser: 1000, readOnlyRootFilesystem: true, emptyDir at /usr/src/app/build/tmp
 
-ARG UPSTREAM_IMAGE=ghcr.io/spiffe/tornjak-frontend:v2.1.0
-ARG NODE_ALPINE_IMAGE=node:24-alpine
+ARG UPSTREAM_IMAGE=ghcr.io/spiffe/tornjak-frontend:v2.1.0@sha256:a4bda53bde808b92fd5cf189f5282170313f974356cdb63f2f18cd48ff636cc7
+ARG NODE_ALPINE_IMAGE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 FROM ${UPSTREAM_IMAGE} AS upstream
 
