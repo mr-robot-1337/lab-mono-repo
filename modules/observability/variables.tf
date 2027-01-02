@@ -94,3 +94,21 @@ variable "loki_retention" {
   type        = string
   default     = "48h"
 }
+
+variable "loki_image_tag" {
+  description = "Image tag override for grafana/loki to pull patched releases ahead of Helm chart defaults."
+  type        = string
+  default     = "3.6.24"
+}
+
+variable "loki_sidecar_image_tag" {
+  description = "Image tag override for Loki rules kiwigrid/k8s-sidecar to remediate CVEs in older chart defaults."
+  type        = string
+  default     = "2.20.1"
+}
+
+variable "tempo_image_tag" {
+  description = "Image tag override for grafana/tempo to pull patched 2.x releases ahead of Helm chart defaults."
+  type        = string
+  default     = "2.10.11"
+}

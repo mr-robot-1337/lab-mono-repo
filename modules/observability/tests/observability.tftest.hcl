@@ -28,8 +28,8 @@ run "provisions_full_lgtm_stack_and_datasources" {
   }
 
   assert {
-    condition     = strcontains(helm_release.loki.values[0], "SingleBinary") && strcontains(helm_release.loki.values[0], "retention_enabled") && strcontains(helm_release.loki.values[0], "retention_period") && strcontains(helm_release.loki.values[0], "delete_request_store")
-    error_message = "Loki must be configured in SingleBinary mode with compactor retention enabled."
+    condition     = strcontains(helm_release.loki.values[0], "SingleBinary") && strcontains(helm_release.loki.values[0], "retention_enabled") && strcontains(helm_release.loki.values[0], "retention_period") && strcontains(helm_release.loki.values[0], "delete_request_store") && strcontains(helm_release.loki.values[0], "3.6.24") && strcontains(helm_release.loki.values[0], "2.20.1")
+    error_message = "Loki must be configured in SingleBinary mode with compactor retention and patched loki/k8s-sidecar image tags."
   }
 
   assert {
@@ -38,8 +38,8 @@ run "provisions_full_lgtm_stack_and_datasources" {
   }
 
   assert {
-    condition     = strcontains(helm_release.tempo.values[0], "service-graphs") && strcontains(helm_release.tempo.values[0], "span-metrics")
-    error_message = "Tempo metricsGenerator must enable service-graphs and span-metrics."
+    condition     = strcontains(helm_release.tempo.values[0], "service-graphs") && strcontains(helm_release.tempo.values[0], "span-metrics") && strcontains(helm_release.tempo.values[0], "2.10.11")
+    error_message = "Tempo metricsGenerator must enable service-graphs/span-metrics and use patched 2.10.11 image tag."
   }
 
   assert {

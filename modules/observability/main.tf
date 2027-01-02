@@ -186,6 +186,9 @@ resource "helm_release" "loki" {
     yamlencode({
       deploymentMode = "SingleBinary"
       loki = {
+        image = {
+          tag = var.loki_image_tag
+        }
         auth_enabled = false
         commonConfig = {
           replication_factor = 1
@@ -216,6 +219,11 @@ resource "helm_release" "loki" {
               }
             }
           ]
+        }
+      }
+      sidecar = {
+        image = {
+          tag = var.loki_sidecar_image_tag
         }
       }
       singleBinary = {
@@ -294,7 +302,57 @@ resource "helm_release" "tempo" {
 
   values = [
     yamlencode({
+      # Tempo 2.10+ removed the opencensus receiver, which tempo-1.24.4 chart's
+      # default values.yaml still emits as `opencensus: null`. Omit it cleanly.
+      config = <<-EOF
+        memberlist:
+          cluster_label: "{{ .Release.Name }}.{{ .Release.Namespace }}"
+        multitenancy_enabled: {{ .Values.tempo.multitenancyEnabled }}
+        usage_report:
+          reporting_enabled: {{ .Values.tempo.reportingEnabled }}
+        compactor:
+          compaction:
+            block_retention: {{ .Values.tempo.retention }}
+        distributor:
+          receivers:
+            {{- toYaml (omit .Values.tempo.receivers "opencensus") | nindent 8 }}
+        ingester:
+          {{- toYaml .Values.tempo.ingester | nindent 6 }}
+        server:
+          {{- toYaml .Values.tempo.server | nindent 6 }}
+        storage:
+          {{- toYaml .Values.tempo.storage | nindent 6 }}
+        querier:
+          {{- toYaml .Values.tempo.querier | nindent 6 }}
+        query_frontend:
+          {{- toYaml .Values.tempo.queryFrontend | nindent 6 }}
+        overrides:
+          {{- toYaml .Values.tempo.overrides | nindent 6 }}
+          {{- if .Values.tempo.metricsGenerator.enabled }}
+        metrics_generator:
+          {{- if .Values.tempo.metricsGenerator.processor }}
+          processor:
+            {{- toYaml .Values.tempo.metricsGenerator.processor | nindent 8 }}
+          {{- end }}
+          {{- if .Values.tempo.metricsGenerator.registry }}
+          registry:
+            {{- toYaml .Values.tempo.metricsGenerator.registry | nindent 8 }}
+          {{- end }}
+          storage:
+            path: {{ .Values.tempo.metricsGenerator.storage.path | quote }}
+            {{- if .Values.tempo.metricsGenerator.storage.remote_write }}
+            remote_write:
+              {{- toYaml .Values.tempo.metricsGenerator.storage.remote_write | nindent 10 }}
+            {{- else }}
+            remote_write:
+              - url: {{ .Values.tempo.metricsGenerator.remoteWriteUrl }}
+            {{- end }}
+          traces_storage:
+            path: {{ .Values.tempo.metricsGenerator.traces_storage.path | quote }}
+          {{- end }}
+      EOF
       tempo = {
+        tag = var.tempo_image_tag
         receivers = {
           otlp = {
             protocols = {
