@@ -11,7 +11,7 @@
 #   runAsUser: 1000, readOnlyRootFilesystem: true, emptyDir at /usr/src/app/build/tmp
 
 ARG UPSTREAM_IMAGE=ghcr.io/spiffe/tornjak-frontend:v2.1.0
-ARG NODE_ALPINE_IMAGE=node:24-alpine
+ARG NODE_ALPINE_IMAGE=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 FROM ${UPSTREAM_IMAGE} AS upstream
 
