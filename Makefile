@@ -11,7 +11,7 @@ KVM_STACK_DIR := live/local-kvm
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 KVM_KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-kvm.yaml
 
-.PHONY: help bootstrap lock hooks secrets diagrams stack-generate test fmt up plan down down-graceful clean status verify e2e e2e-kvm e2e-all screenshots bench-pqc urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
+.PHONY: help bootstrap lock hooks secrets diagrams stack-generate test fmt up plan down down-graceful clean status cves verify e2e e2e-kvm e2e-all screenshots bench-pqc urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -76,6 +76,13 @@ status: ## Show cluster nodes, pods, gateways, and ambient workloads
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl get pods -A
 	@echo ""
 	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl get gateways,httproutes -A
+
+cves: ## Show Trivy Operator VulnerabilityReport CVE counts per namespace and image
+	@test -f $(KUBECONFIG_PATH) || (echo "ERROR: $(KUBECONFIG_PATH) not found. Run 'make up' first." >&2; exit 1)
+	@KUBECONFIG=$(KUBECONFIG_PATH) kubectl get vulnerabilityreports -A -o json \
+		| jq -r '.items[] | "\(.metadata.namespace)\t\(.report.artifact.repository):\(.report.artifact.tag)\tCRIT=\(.report.summary.criticalCount)\tHIGH=\(.report.summary.highCount)\tMED=\(.report.summary.mediumCount)\tLOW=\(.report.summary.lowCount)"' \
+		| sort -u \
+		| (column -t -s $$'\t' 2>/dev/null || cat)
 
 verify: ## Run end-to-end verification against the live lab cluster
 	@KUBECONFIG=$(KUBECONFIG_PATH) bash scripts/verify-lab.sh
