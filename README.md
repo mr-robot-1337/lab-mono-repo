@@ -46,6 +46,7 @@ lab-mono-repo/
 ├── .githooks/
 │   └── pre-commit                  # Blocks commits containing passwords, tokens, or API keys
 ├── docs/
+│   ├── benchmarks/pqc-vs-classical-tls.md # Live PQC (X25519MLKEM768) vs classical TLS 1.3 benchmark results & analysis
 │   ├── diagrams/                        # Mermaid sources (*.mmd) + pre-rendered PNGs (*.png) via `make diagrams`
 │   ├── plans/post-quantum-encryption.md # Phased Post-Quantum TLS 1.3 (X25519MLKEM768) & SPIRE P-384/ML-DSA plan
 │   └── screenshots/                     # Live screenshots of every component (k3d lab + hybrid KubeVirt stack)
@@ -54,6 +55,7 @@ lab-mono-repo/
 │   ├── scan-secrets.sh             # Runs betterleaks config check, fs/git scans, and negative self-test
 │   ├── run-unit-tests.sh           # Runs terraform test (15 modules), helm lint/template (11 charts), stack validate, betterleaks, E2E lint
 │   ├── run-e2e.sh                  # Runs containerized Playwright browser E2E tests over CA-verified PQC HTTPS (:8443)
+│   ├── bench-pqc.py                # Benchmarks PQC (X25519MLKEM768) vs classical (X25519, P-384) TLS 1.3 against the live lab
 │   ├── verify-lab.sh               # Live end-to-end k3d cluster, SPIRE SVID, STRICT mTLS, PQC, Trivy Operator, HTTP, and LGTM checks
 │   └── verify-kvm.sh               # Live end-to-end Nested KVM, live VM migration, Tetragon eBPF, KubeVirt UI, Argo CD, and Grafana checks
 ├── tests/
@@ -535,9 +537,14 @@ kubectl -n demo-app exec "$POD" -c istio-proxy -- \
 
 # 4. Run full automated PQC + SPIRE + STRICT mTLS checks
 make verify
+
+# 5. Benchmark PQC (X25519MLKEM768) vs classical TLS 1.3 (X25519, P-384) against the live lab
+make bench-pqc
+#    Customize iterations or skip optional KVM API (:6443):
+python3 scripts/bench-pqc.py --cold-n 50 --concurrent-n 200 --skip-kvm
 ```
 
-*(Modes: `pqc_mode` in `live/local/terragrunt.stack.hcl` defaults to `"hybrid"` (`X25519MLKEM768`, `X25519`, `P-384`); switch to `"strict"` to restrict to `X25519MLKEM768` only and reject classical-only clients.)*
+*(Modes: `pqc_mode` in `live/local/terragrunt.stack.hcl` defaults to `"hybrid"` (`X25519MLKEM768`, `X25519`, `P-384`); switch to `"strict"` to restrict to `X25519MLKEM768` only and reject classical-only clients. See [docs/benchmarks/pqc-vs-classical-tls.md](docs/benchmarks/pqc-vs-classical-tls.md) for measured live benchmark results and technical analysis—cold handshake `+0.05 ms` vs `X25519`, `~0%` keep-alive overhead, and `~42%` faster than `P-384`.)*
 
 ### Cloud-Native Security Posture — Trivy Operator (`k3d`) & Cilium Tetragon eBPF (`local-kvm`)
 

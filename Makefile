@@ -11,7 +11,7 @@ KVM_STACK_DIR := live/local-kvm
 KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-local.yaml
 KVM_KUBECONFIG_PATH := $(CURDIR)/.state/kubeconfig-kvm.yaml
 
-.PHONY: help bootstrap lock hooks secrets diagrams stack-generate test fmt up plan down down-graceful clean status verify e2e e2e-kvm e2e-all screenshots urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
+.PHONY: help bootstrap lock hooks secrets diagrams stack-generate test fmt up plan down down-graceful clean status verify e2e e2e-kvm e2e-all screenshots bench-pqc urls kubeconfig k9s grafana-password headlamp-token argocd-password kvm-stack-generate kvm-plan kvm-up kvm-down kvm-status kvm-kubeconfig kvm-k9s kvm-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -91,6 +91,9 @@ e2e-all: ## Run all Playwright browser E2E tests (core k3d + hybrid KVM)
 
 screenshots: ## Refresh README screenshots from live clusters via Playwright
 	@KUBECONFIG=$(KUBECONFIG_PATH) KVM_KUBECONFIG=$(KVM_KUBECONFIG_PATH) bash scripts/run-e2e.sh --mode screenshots
+
+bench-pqc: ## Benchmark PQC (X25519MLKEM768) vs classical TLS 1.3 (X25519, P-384) against the live lab
+	@KUBECONFIG=$(KUBECONFIG_PATH) python3 scripts/bench-pqc.py --output .state/pqc-bench-results.json
 
 urls: ## Print local lab access URLs
 	@echo "Grafana:           http://grafana.lab.localhost:8080   | https://grafana.lab.localhost:8443   (admin / make grafana-password)"
