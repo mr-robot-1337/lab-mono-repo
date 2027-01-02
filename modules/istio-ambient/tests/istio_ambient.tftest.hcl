@@ -67,8 +67,8 @@ run "configures_sidecar_mode_with_spire_sds_csi" {
   }
 
   assert {
-    condition     = strcontains(helm_release.istiod.values[0], "csi.spiffe.io") && strcontains(helm_release.istiod.values[0], "lab.local") && strcontains(helm_release.istiod.values[0], "X25519MLKEM768") && strcontains(helm_release.istiod.values[0], "TLSV1_3")
-    error_message = "Sidecar+SPIRE mode must configure csi.spiffe.io, trustDomain=lab.local, TLSV1_3, and X25519MLKEM768."
+    condition     = strcontains(helm_release.istiod.values[0], "csi.spiffe.io") && strcontains(helm_release.istiod.values[0], "lab.local") && strcontains(helm_release.istiod.values[0], "X25519MLKEM768") && strcontains(helm_release.istiod.values[0], "TLSV1_3") && strcontains(helm_release.istiod.values[0], "distroless")
+    error_message = "Sidecar+SPIRE mode must configure csi.spiffe.io, trustDomain=lab.local, TLSV1_3, X25519MLKEM768, and distroless variant."
   }
 
   assert {

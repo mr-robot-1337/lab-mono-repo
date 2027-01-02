@@ -37,6 +37,30 @@ resource "helm_release" "spire_crds" {
   timeout    = 300
 }
 
+resource "terraform_data" "build_tornjak_frontend" {
+  count = var.enable_tornjak && var.build_local_tornjak_image ? 1 : 0
+
+  triggers_replace = [
+    filesha256("${path.module}/docker/tornjak-frontend/Dockerfile"),
+    filesha256("${path.module}/docker/tornjak-frontend/server.mjs"),
+    var.tornjak_frontend_image_repository,
+    var.tornjak_frontend_image_tag,
+    var.cluster_name,
+  ]
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-euo", "pipefail", "-c"]
+    command     = <<-EOT
+      if [ -z "$${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ]; then
+        export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+      fi
+      IMAGE="${var.tornjak_frontend_image_repository}:${var.tornjak_frontend_image_tag}"
+      docker build -t "$IMAGE" "${path.module}/docker/tornjak-frontend"
+      k3d image import --mode direct "$IMAGE" -c "${var.cluster_name}"
+    EOT
+  }
+}
+
 resource "helm_release" "spire" {
   name       = "spire"
   repository = local.spire_repo
@@ -91,6 +115,12 @@ resource "helm_release" "spire" {
       "tornjak-frontend" = {
         enabled      = var.enable_tornjak
         apiServerURL = local.tornjak_api_url
+        image = {
+          registry   = var.tornjak_frontend_image_registry
+          repository = var.tornjak_frontend_image_repository
+          tag        = var.tornjak_frontend_image_tag
+          pullPolicy = "IfNotPresent"
+        }
         podSecurityContext = {
           seccompProfile = {
             type = "RuntimeDefault"
@@ -133,6 +163,7 @@ resource "helm_release" "spire" {
   depends_on = [
     helm_release.spire_crds,
     kubernetes_namespace_v1.spire_system,
+    terraform_data.build_tornjak_frontend,
   ]
 }
 

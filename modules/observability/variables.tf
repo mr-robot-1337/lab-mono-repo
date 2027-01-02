@@ -107,6 +107,12 @@ variable "loki_sidecar_image_tag" {
   default     = "2.20.1"
 }
 
+variable "alloy_distroless" {
+  description = "Use the distroless Grafana Alloy container image to minimize OS package CVEs."
+  type        = bool
+  default     = true
+}
+
 variable "tempo_image_tag" {
   description = "Image tag override for grafana/tempo to pull patched 2.x releases ahead of Helm chart defaults."
   type        = string

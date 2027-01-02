@@ -33,8 +33,8 @@ run "provisions_full_lgtm_stack_and_datasources" {
   }
 
   assert {
-    condition     = strcontains(helm_release.alloy.values[0], "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push")
-    error_message = "Grafana Alloy must forward logs to the in-cluster Loki push endpoint."
+    condition     = strcontains(helm_release.alloy.values[0], "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push") && strcontains(helm_release.alloy.values[0], "distroless")
+    error_message = "Grafana Alloy must forward logs to the in-cluster Loki push endpoint and use the distroless image."
   }
 
   assert {

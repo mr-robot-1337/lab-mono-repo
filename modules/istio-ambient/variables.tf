@@ -4,6 +4,17 @@ variable "istio_version" {
   default     = "1.32.2"
 }
 
+variable "image_variant" {
+  description = "Istio container image variant ('distroless' to minimize OS package CVEs, or '' for default images)."
+  type        = string
+  default     = "distroless"
+
+  validation {
+    condition     = contains(["", "distroless"], var.image_variant)
+    error_message = "image_variant must be either '' or 'distroless'."
+  }
+}
+
 variable "mesh_mode" {
   description = "Istio data plane mode: 'ambient' (ztunnel + waypoints) or 'sidecar' (Envoy sidecar per pod with native SPIRE SDS)."
   type        = string

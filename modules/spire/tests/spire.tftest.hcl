@@ -20,8 +20,8 @@ run "deploys_spire_with_custom_trust_domain_and_csi" {
   }
 
   assert {
-    condition     = helm_release.spire.chart == "spire" && strcontains(helm_release.spire.values[0], "lab.local") && strcontains(helm_release.spire.values[0], "tornjak-api.lab.localhost:8080") && strcontains(helm_release.spire.values[0], "ec-p384") && strcontains(helm_release.spire.values[0], "pvc")
-    error_message = "SPIRE chart must configure trustDomain=lab.local, Tornjak API URL, ec-p384 keys, and PVC persistence."
+    condition     = helm_release.spire.chart == "spire" && strcontains(helm_release.spire.values[0], "lab.local") && strcontains(helm_release.spire.values[0], "tornjak-api.lab.localhost:8080") && strcontains(helm_release.spire.values[0], "ec-p384") && strcontains(helm_release.spire.values[0], "pvc") && strcontains(helm_release.spire.values[0], "local/tornjak-frontend") && strcontains(helm_release.spire.values[0], "v2.1.0-hardened")
+    error_message = "SPIRE chart must configure trustDomain=lab.local, Tornjak API URL, hardened tornjak-frontend image, ec-p384 keys, and PVC persistence."
   }
 
   assert {

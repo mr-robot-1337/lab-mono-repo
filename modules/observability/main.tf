@@ -267,6 +267,9 @@ resource "helm_release" "alloy" {
 
   values = [
     yamlencode({
+      image = {
+        distroless = var.alloy_distroless
+      }
       controller = {
         type = "daemonset"
       }

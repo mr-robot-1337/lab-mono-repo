@@ -191,6 +191,7 @@ resource "helm_release" "istiod" {
         global = {
           platform    = var.platform
           trustDomain = var.trust_domain
+          variant     = var.image_variant
         }
         meshConfig = merge(
           {

@@ -194,7 +194,7 @@ echo "$SVID_CURVE" | sed 's/^/  [SPIRE SVID] /'
 echo "$SVID_CURVE" | grep -q "secp384r1"
 
 # 8d. East-West Envoy sidecar PQC curve stats + Grafana PQC dashboard
-PQC_HANDSHAKES="$(kubectl exec -n demo-app "$PROD_POD" -c istio-proxy -- curl -fsS http://127.0.0.1:15000/stats/prometheus | grep 'ssl_curves_X25519MLKEM768' | awk '{s+=$2} END {print s+0}')"
+PQC_HANDSHAKES="$(kubectl exec -n demo-app "$PROD_POD" -c istio-proxy -- pilot-agent request GET /stats/prometheus | grep 'ssl_curves_X25519MLKEM768' | awk '{s+=$2} END {print s+0}')"
 echo "  [East-West Envoy] demo-app/productpage ssl_curves_X25519MLKEM768 handshakes: ${PQC_HANDSHAKES}"
 if [[ "${PQC_HANDSHAKES:-0}" -le 0 ]]; then
   echo "ERROR: Expected >0 east-west X25519MLKEM768 handshakes on productpage sidecar" >&2

@@ -101,3 +101,27 @@ variable "persistence_type" {
     error_message = "persistence_type must be either 'emptyDir' or 'pvc'."
   }
 }
+
+variable "tornjak_frontend_image_registry" {
+  description = "Container image registry for tornjak-frontend (e.g. 'docker.io' for local k3d imports or 'ghcr.io')."
+  type        = string
+  default     = "docker.io"
+}
+
+variable "tornjak_frontend_image_repository" {
+  description = "Container image repository for tornjak-frontend."
+  type        = string
+  default     = "local/tornjak-frontend"
+}
+
+variable "tornjak_frontend_image_tag" {
+  description = "Container image tag for tornjak-frontend."
+  type        = string
+  default     = "v2.1.0-hardened"
+}
+
+variable "build_local_tornjak_image" {
+  description = "Build the hardened node:24-alpine tornjak-frontend image locally and import it into the k3d cluster before deploying SPIRE."
+  type        = bool
+  default     = true
+}
