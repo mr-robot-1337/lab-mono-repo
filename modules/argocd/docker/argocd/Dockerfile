@@ -9,12 +9,12 @@
 # Note: CVE-2026-37236 (grpc-gateway v1 inside /usr/local/bin/argocd) is mitigated
 # at runtime by stripping X-HTTP-Method-Override in modules/argocd/charts/argocd-route.
 
-ARG ARGOCD_VERSION=v3.6.7
+ARG ARGOCD_VERSION=v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910
 ARG HELM_VERSION=v4.3.3
 ARG KUSTOMIZE_VERSION=kustomize/v5.8.3
 ARG GIT_LFS_VERSION=v3.8.1
 
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS cli-builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS cli-builder
 
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
