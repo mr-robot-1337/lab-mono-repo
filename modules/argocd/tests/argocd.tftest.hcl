@@ -24,8 +24,8 @@ run "deploys_argocd_with_insecure_http_route_and_metrics" {
   }
 
   assert {
-    condition     = strcontains(helm_release.argocd.values[0], "server.insecure") && strcontains(helm_release.argocd.values[0], "serviceMonitor")
-    error_message = "Argo CD must enable server.insecure for HTTP Gateway routing and Prometheus ServiceMonitors."
+    condition     = strcontains(helm_release.argocd.values[0], "server.insecure") && strcontains(helm_release.argocd.values[0], "serviceMonitor") && strcontains(helm_release.argocd.values[0], "ghcr.io/mr-robot-1337/argocd") && strcontains(helm_release.argocd.values[0], "v3.6.7-hardened")
+    error_message = "Argo CD must enable server.insecure, Prometheus ServiceMonitors, and hardened GHCR image."
   }
 
   assert {

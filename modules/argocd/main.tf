@@ -25,6 +25,11 @@ resource "helm_release" "argocd" {
     yamlencode({
       global = {
         domain = local.argocd_host
+        image = {
+          repository      = var.argocd_image_repository
+          tag             = var.argocd_image_tag
+          imagePullPolicy = "IfNotPresent"
+        }
       }
       configs = {
         params = {
@@ -78,6 +83,7 @@ resource "helm_release" "argocd_route" {
       gatewayName    = var.gateway_name
       argocdHost     = local.argocd_host
       argocdService  = "argocd-server"
+      chartHash      = sha1(join("", [for f in fileset("${path.module}/charts/argocd-route", "**") : filesha1("${path.module}/charts/argocd-route/${f}")]))
     })
   ]
 

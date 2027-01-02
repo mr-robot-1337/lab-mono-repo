@@ -45,3 +45,15 @@ variable "enable_metrics" {
   type        = bool
   default     = true
 }
+
+variable "argocd_image_repository" {
+  description = "Container image repository for Argo CD components (defaults to hardened GHCR wrapper image)."
+  type        = string
+  default     = "ghcr.io/mr-robot-1337/argocd"
+}
+
+variable "argocd_image_tag" {
+  description = "Container image tag for Argo CD components."
+  type        = string
+  default     = "v3.6.7-hardened"
+}

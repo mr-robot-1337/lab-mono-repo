@@ -14,6 +14,12 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      filters:
+        # Runtime mitigation for CVE-2026-37236 (grpc-gateway v1 X-HTTP-Method-Override bypass)
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - X-HTTP-Method-Override
       backendRefs:
         - name: {{ .Values.argocdService }}
           port: 80
